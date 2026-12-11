@@ -96,7 +96,7 @@ def pain_counts(frame, pains):
     return pd.DataFrame(rows).sort_values(['Reviews','Explicit barriers'],ascending=False)
 
 PUBLIC_CASES = [
-    ('EXT-01','Reddit / Thane','Cleaning','Reported repeat','Positive','A commenter reports using multiple services on multiple occasions. Timing and eligible completion are unknown.','https://www.reddit.com/r/thane/comments/1ov3ap9/has_anyone_used_urban_company/'),
+    ('EXT-01','Reddit / Thane','Unknown / multiple','Reported repeat','Positive','A commenter reports using multiple services on multiple occasions. Timing and eligible completion are unknown.','https://www.reddit.com/r/thane/comments/1ov3ap9/has_anyone_used_urban_company/'),
     ('EXT-02','Reddit / Thane','Cleaning','Reported repeat','Negative','A commenter describes giving cleaning another chance and writing a task list after a scope misunderstanding; the second experience was also unsatisfactory. Quick-service scope is unclear.','https://www.reddit.com/r/thane/comments/1ov3ap9/has_anyone_used_urban_company/'),
     ('EXT-03','Reddit / Thane','Cleaning','Alternative considered','Mixed','A commenter distinguishes basic help from expert machine cleaning and suggests a competing platform for basic help. Actual switching is not established.','https://www.reddit.com/r/thane/comments/1ov3ap9/has_anyone_used_urban_company/'),
     ('EXT-04','Reddit / IsThisAScamIndia','AC','Direct contact / warranty','Negative','A customer reports contacting a technician directly after recurring cooling problems and then returning to platform warranty support. Warranty visits are not qualifying repeat bookings.','https://www.reddit.com/r/IsThisAScamIndia/comments/1snrhnu/never_trust_urban_company_technicians_blindly/'),
@@ -685,7 +685,7 @@ with body:
         public=pd.DataFrame(PUBLIC_CASES,columns=['ID','Source','Category','Behaviour','Tone','Paraphrased account','URL'])
         st.dataframe(public,hide_index=True,column_config={'URL':st.column_config.LinkColumn('Original source')})
         st.download_button('Export supplementary public accounts',public.to_csv(index=False),'supplementary_public_accounts.csv')
-        st.caption('Five selected accounts from three public pages, manually summarized by the assistant on 11 Dec 2026. Self-reported and not independently verified transactions. Kept separate from Play Store classifications and genuine interview counts.')
+        st.caption('Five selected accounts from three public pages, checked against visible original source text on 11 Dec 2026. Self-reported and not independently verified transactions. Kept separate from Play Store classifications and genuine interview counts.')
         st.markdown('**Bias mitigation:** Compare positive and negative accounts; recruit recent customers who did not return, including those who had no new need, and ask about actual decisions, not intentions. Never estimate 90-day retention from public reviews.')
         st.info('Upload genuine survey or interview CSVs. Keep source populations separate; do not combine denominators with app reviews.')
         for kind in ['Survey','Interview']:
@@ -762,7 +762,8 @@ with body:
         if offline:
             log+=f'\nCodex review analysis. {df.Review_Text.nunique()} distinct texts. Identical comments share classifications. Code derives some fields including stage and severity. Optional evidence is selectively coded. A reported repeat may include cancelled bookings. Coverage does not measure accuracy.\n'
         log += f'\nDistinct exact review texts: {df.Review_Text.nunique()}\nExplicit InstaHelp mentions: {int(instahelp_mask(df).sum())}\nSource URLs: '+', '.join(df['Source_URL'].dropna().astype(str).unique()) if 'Source_URL' in df else ''
-        log += '\nSupplementary evidence: five paraphrased accounts from three public pages (separate qualitative evidence; not part of AI count).\nWorkflow: import permitted feedback, deduplicate IDs, classify text, compare labels and categories, inspect original evidence, compare hypotheses and validate with users.\nBias mitigation: compare distinct and full texts, retain unknowns, target silent non-returners and customers with no new need in interviews.\nHuman validation is incomplete unless all 20 independent labels are compared; two or three genuine corrections with reasons must be documented.\n'
+        log += '\nSupplementary evidence: five paraphrased accounts from three public pages, source text checked 11 Dec 2026 (separate qualitative evidence; not part of AI count).\nWorkflow: import permitted feedback, deduplicate IDs, classify text, compare labels and categories, inspect original evidence, compare hypotheses and validate with users.\nBias mitigation: compare distinct and full texts, retain unknowns, target silent non-returners and customers with no new need in interviews.\nHuman validation is incomplete unless all 20 independent labels are compared; two or three genuine corrections with reasons must be documented.\n'
         for case in PUBLIC_CASES:
             log += f'{case[0]} | {case[1]} | {case[-1]}\n'
+        st.link_button('Open public AI Evidence Log (human validation pending)','https://github.com/VikasShrivastav057/urban-company-discovery-studio/blob/main/AI_EVIDENCE_LOG.md')
         st.text(log); st.download_button('Export log',log,'evidence_log.md')
