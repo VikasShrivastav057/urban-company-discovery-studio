@@ -61,11 +61,13 @@ SEARCH_ALIASES = {
     'selection': ('selection', 'package', 'inclusion', 'add-on', 'addon'),
     'repeat': ('repeat', 'again', 'return', 'rebook'),
 }
-SEARCH_STOP = set('what about does with from that this customers customer reviews review are the main issues issue problems problem how why which is for and tell me can you have has any give show find urban company uc'.split())
+SEARCH_STOP = set('what about does with from that this customers customer reviews review are the main issues issue problems problem how why which is for and tell me can you have has any give show find urban company uc unrelated question questions please regarding'.split())
 def retrieve_evidence(frame, question, limit=25):
     q = question.lower()
     if 'help me choose' in q:
         relevant = {'Complicated service selection','Unclear inclusions','Unnecessary add-ons'}
+        if frame.empty:
+            return frame.iloc[0:0]
         mask = frame.apply(lambda r: bool(relevant.intersection([r.pain]+r.secondary)), axis=1)
         return frame.loc[mask].head(limit)
     tokens = set(re.findall(r'[a-z0-9]+', q)) - SEARCH_STOP
@@ -234,7 +236,7 @@ with body:
     def validation():
         rows=[]
         for row in df.sample(min(20,len(df)),random_state=42).itertuples():
-            h=db.execute('SELECT label,note FROM human WHERE k=?',(key(row),)).fetchone()
+            h=st.session_state.get('independent_labels',{}).get(key(row))
             ai=a[a.Review_ID.eq(row.Review_ID)]
             if h and h[0]!='Not classified' and len(ai): rows.append({'Review_ID':row.Review_ID,'Review_Text':row.Review_Text,'Human':h[0],'AI':ai.iloc[0].pain,'Match':h[0]==ai.iloc[0].pain,'Correction':h[1]})
         return pd.DataFrame(rows,columns=['Review_ID','Review_Text','Human','AI','Match','Correction'])
@@ -687,12 +689,13 @@ with body:
         st.markdown('**Bias mitigation:** Compare positive and negative accounts; recruit recent customers who did not return, including those who had no new need, and ask about actual decisions, not intentions. Never estimate 90-day retention from public reviews.')
         st.info('Upload genuine survey or interview CSVs. Keep source populations separate; do not combine denominators with app reviews.')
         for kind in ['Survey','Interview']:
-            file=st.file_uploader(kind,type=['csv'],key=kind)
+            file=st.file_uploader(kind,type=['csv'],key=kind+str(st.session_state.get('upload_generation_'+kind,0)))
             if file:
                 st.session_state['research_'+kind]=file.getvalue()
             if 'research_'+kind in st.session_state:
                 if st.button('Clear '+kind.lower()+' data',key='clear_'+kind):
                     del st.session_state['research_'+kind]
+                    st.session_state['upload_generation_'+kind]=st.session_state.get('upload_generation_'+kind,0)+1
                     st.rerun()
                 from io import BytesIO
                 file=BytesIO(st.session_state['research_'+kind])
@@ -744,12 +747,13 @@ with body:
         with st.form('human_labels'):
             entries=[]
             for row in sample.itertuples():
-                k=key(row); old=db.execute('SELECT label,note FROM human WHERE k=?',(k,)).fetchone()
+                k=key(row); old=st.session_state.get('independent_labels',{}).get(k)
                 st.write(row.Review_Text)
                 label=st.selectbox('Primary pain',['Not classified']+PAINS,index=(['Not classified']+PAINS).index(old[0]) if old else 0,key='h'+k)
                 note=st.text_input('Reason / correction',value=old[1] if old else '',key='n'+k); entries.append((k,label,note))
             if st.form_submit_button('Save independent labels'):
-                db.executemany('INSERT OR REPLACE INTO human VALUES (?,?,?)',entries); db.commit(); st.success('Saved locally')
+                st.session_state.setdefault('independent_labels',{}).update({k:(label,note) for k,label,note in entries}); st.success('Saved in this browser session. Export to preserve your work.')
+        st.caption('Validation labels are session-local to prevent other public visitors changing your results. Export before closing the browser.')
         if st.checkbox('Reveal saved comparison'):
             comp=validation(); st.dataframe(comp); st.write('Agreement:',f'{comp.Match.mean():.1%}' if len(comp) else 'Not available',f'({len(comp)} compared)'); st.download_button('Export validation',comp.to_csv(index=False),'validation.csv')
     else:
@@ -757,8 +761,8 @@ with body:
         log=f"# AI Evidence Log\nSource: {source.name}\nUsable reviews: {len(df)}\nAnalysed: {len(a)}\nModel: {MODEL}\nAnalysis version: {VERSION}\nHuman comparisons: {len(comp)}\nPrimary pain agreement: {agreement}\nLimitations: recent convenience sample; review selection bias; silent non-returners underrepresented; no verified 90-day cohort; city and household unknown unless stated.\nCorrections (human notes):\n"+comp.to_csv(index=False)
         if offline:
             log+=f'\nCodex review analysis. {df.Review_Text.nunique()} distinct texts. Identical comments share classifications. Code derives some fields including stage and severity. Optional evidence is selectively coded. A reported repeat may include cancelled bookings. Coverage does not measure accuracy.\n'
-        log += f'\\nDistinct exact review texts: {df.Review_Text.nunique()}\\nExplicit InstaHelp mentions: {int(instahelp_mask(df).sum())}\\nSource URLs: '+', '.join(df['Source_URL'].dropna().astype(str).unique()) if 'Source_URL' in df else ''
-        log += '\\nSupplementary evidence: five paraphrased accounts from three public pages (separate qualitative evidence; not part of AI count).\\nWorkflow: import permitted feedback, deduplicate IDs, classify text, compare labels and categories, inspect original evidence, compare hypotheses and validate with users.\\nBias mitigation: compare distinct and full texts, retain unknowns, target silent non-returners and customers with no new need in interviews.\\nHuman validation is incomplete unless all 20 independent labels are compared; two or three genuine corrections with reasons must be documented.\\n'
+        log += f'\nDistinct exact review texts: {df.Review_Text.nunique()}\nExplicit InstaHelp mentions: {int(instahelp_mask(df).sum())}\nSource URLs: '+', '.join(df['Source_URL'].dropna().astype(str).unique()) if 'Source_URL' in df else ''
+        log += '\nSupplementary evidence: five paraphrased accounts from three public pages (separate qualitative evidence; not part of AI count).\nWorkflow: import permitted feedback, deduplicate IDs, classify text, compare labels and categories, inspect original evidence, compare hypotheses and validate with users.\nBias mitigation: compare distinct and full texts, retain unknowns, target silent non-returners and customers with no new need in interviews.\nHuman validation is incomplete unless all 20 independent labels are compared; two or three genuine corrections with reasons must be documented.\n'
         for case in PUBLIC_CASES:
-            log += f'{case[0]} | {case[1]} | {case[-1]}\\n'
+            log += f'{case[0]} | {case[1]} | {case[-1]}\n'
         st.text(log); st.download_button('Export log',log,'evidence_log.md')
