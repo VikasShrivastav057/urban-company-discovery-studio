@@ -53,6 +53,7 @@ class Label(BaseModel):
 # V8.5: evidence-backed retrieval and scoped comparisons.
 SEARCH_ALIASES = {
     'ac': ('ac', 'air conditioner', 'air conditioning', 'aircon'),
+    'refund': ('refund', 'refunds', 'refunded', 'refunding', 'reimbursement', 'money back'),
     'tv': ('tv', 'television'),
     'ro': ('ro', 'water purifier', 'reverse osmosis'),
     'cleaning': ('cleaning', 'clean', 'cleaner', 'cleaned'),
@@ -62,6 +63,13 @@ SEARCH_ALIASES = {
     'repeat': ('repeat', 'again', 'return', 'rebook'),
 }
 SEARCH_STOP = set('what about does with from that this customers customer reviews review are the main issues issue problems problem how why which is for and tell me can you have has any give show find urban company uc unrelated question questions please regarding'.split())
+ISSUE_WORDS = set('issue issues problem problems complaint complaints pain pains challenges difficulties frustrations'.split())
+SUMMARY_WORDS = set('major top biggest most frequent common recurring primary main overall across all dataset classified analysed reported faced facing experience experiences experiencing frequently summarize summarise summary recurring key points point of our users user these do encounter encountered in by based on an list rank five three feedback'.split())
+
+def asks_for_issue_summary(question):
+    words = set(re.findall(r'[a-z0-9]+', question.lower()))
+    return bool(words & ISSUE_WORDS) and not (words - ISSUE_WORDS - SUMMARY_WORDS - SEARCH_STOP)
+
 def retrieve_evidence(frame, question, limit=25):
     q = question.lower()
     if 'help me choose' in q:
@@ -77,12 +85,18 @@ def retrieve_evidence(frame, question, limit=25):
     fields = [c for c in ['Review_Text','category','pain','secondary','stage','repeat','switching','off_platform','unmet_need'] if c in frame]
     corpus = frame[fields].fillna('').astype(str).agg(' '.join,axis=1).str.lower()
     scores = pd.Series(0,index=frame.index,dtype=int)
-    for token in sorted(tokens):
+    required = pd.Series(True,index=frame.index)
+    canonical = {alias:term for term,aliases in SEARCH_ALIASES.items() for alias in aliases}
+    concepts = {canonical.get(token,token) for token in tokens}
+    for token in sorted(concepts):
         alternatives = SEARCH_ALIASES.get(token,(token,))
         pattern = r'(?<![a-z0-9])(?:' + '|'.join(re.escape(x) for x in alternatives) + r')(?![a-z0-9])'
-        scores += corpus.str.contains(pattern,regex=True).astype(int)
+        hits = corpus.str.contains(pattern,regex=True)
+        scores += hits.astype(int)
+        if token in SEARCH_ALIASES and not re.search(r'\bor\b',q):
+            required &= hits
     # Never send zero-match evidence to the model.
-    return frame.assign(_rank=scores).loc[scores.gt(0)].sort_values('_rank',ascending=False,kind='stable').head(limit).drop(columns='_rank')
+    return frame.assign(_rank=scores).loc[required & scores.gt(0)].sort_values('_rank',ascending=False,kind='stable').head(limit).drop(columns='_rank')
 
 def saved_answer(question, ranked):
     """Summarise the displayed evidence when the model is unavailable."""
@@ -768,6 +782,21 @@ with body:
         if st.button('Ask'):
             if not q.strip(): st.info('Enter a research question.'); st.stop()
             if merged.empty: st.warning('Analyse reviews first.'); st.stop()
+            if asks_for_issue_summary(q):
+                counts = pain_counts(merged, [pain for pain in PAINS if pain != 'None'])
+                counts = counts.loc[counts.Reviews.gt(0), ['Problem','Reviews','Share (%)']]
+                st.subheader('Most reported issues across all classified reviews')
+                st.caption(f'Based on all {len(merged):,} classified reviews. Each review counts once per issue across its primary and secondary labels.')
+                if counts.empty:
+                    st.info('No specific pain point was recorded in these reviews.')
+                else:
+                    top = counts.iloc[0]
+                    st.write(f"{top['Problem']} leads with {int(top['Reviews']):,} reviews ({top['Share (%)']:.1f}%).")
+                    st.dataframe(counts,hide_index=True)
+                    examples = merged.loc[merged.apply(lambda row: top['Problem'] in [row.pain]+row.secondary,axis=1)]
+                    st.caption('Example reviews for the leading issue')
+                    st.dataframe(examples[['Review_ID','Review_Text','pain','category']].head(5),hide_index=True)
+                st.stop()
             ranked=retrieve_evidence(merged,q)
             if ranked.empty:
                 st.info('No matching evidence in this dataset. Try a service category or a more specific customer problem. No AI answer was generated.')
