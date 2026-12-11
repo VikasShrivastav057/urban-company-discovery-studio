@@ -95,6 +95,37 @@ def saved_answer(question, ranked):
     return (f'Among the {len(ranked)} retrieved reviews, the primary pain labels are {counts_text}. '
             'These counts describe the displayed matches. Review the original text for context.')
 
+@st.cache_data(max_entries=64,show_spinner=False)
+def counts_png(title, labels, counts, colors):
+    from io import BytesIO
+    from PIL import Image, ImageDraw, ImageFont
+    font = ImageFont.load_default(size=20)
+    heading = ImageFont.load_default(size=26)
+    left = 48 + max((int(font.getlength(label)) for label in labels), default=0)
+    width = max(1000, left + 650, int(heading.getlength(title)) + 70)
+    image = Image.new('RGB', (width, 110 + 42 * len(labels)), 'white')
+    draw = ImageDraw.Draw(image)
+    draw.text((24, 16), title, font=heading, fill='#302842')
+    draw.text((24, 54), 'Number of reviews', font=font, fill='#514b5f')
+    maximum = max(max(counts, default=0), 1)
+    for i, (label, count, color) in enumerate(zip(labels, counts, colors)):
+        top = 92 + 42 * i
+        end = left + round((width-left-100) * count / maximum)
+        draw.text((24, top), label, font=font, fill='#302842')
+        if count:
+            draw.rectangle((left, top, end, top+22), fill=color)
+        draw.text((end+9, top), f'{count:,}', font=font, fill='#302842')
+    output = BytesIO()
+    image.save(output, format='PNG')
+    return output.getvalue()
+
+def download_counts(title, series, colors, key):
+    palette = (colors,) * len(series) if isinstance(colors, str) else tuple(colors)
+    data = counts_png(title, tuple(map(str, series.index)), tuple(map(int, series)), palette)
+    filename = re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-') + '.png'
+    st.download_button('Download ' + title + ' (PNG)', data, filename, 'image/png',
+                       key='png_'+key, on_click='ignore')
+
 def instahelp_mask(frame):
     return frame.Review_Text.fillna('').str.contains(r'\binsta[\s-]*help\b',case=False,regex=True)
 
@@ -299,11 +330,12 @@ with body:
         if points and points[-1].get(axis) is not None:
             st.session_state[state_key]=prefix+str(points[-1][axis])
 
-    def selectable_counts(series,token,state_key,prefix='',color='#6941C6'):
+    def selectable_counts(series,token,state_key,title,prefix='',color='#6941C6'):
         fig=count_chart(series,color)
         st.plotly_chart(fig,width='stretch',key=token,theme=None,
                         on_select=lambda:choose_from_chart(token,state_key,prefix),selection_mode='points',
-                        config={'displaylogo':False,'scrollZoom':False,'doubleClick':'reset'})
+                        config={'displaylogo':False,'scrollZoom':False,'doubleClick':'reset','modeBarButtonsToRemove':['toImage']})
+        download_counts(title,series,color,token)
 
     def repeat_panel(labels,token,scope='All services'):
         summary=repeat_summary(labels)
@@ -325,7 +357,7 @@ with body:
         options=['All analysed','Actual repeat','Will repeat','Will not repeat','Unknown']
         st.session_state.setdefault(state_key,'All analysed')
         if known and summary.gt(0).sum()>1:
-            selectable_counts(summary[summary.gt(0)],token+'_repeat_chart',state_key,color='#7954C9')
+            selectable_counts(summary[summary.gt(0)],token+'_repeat_chart',state_key,'Repeat-booking statements · '+scope,color='#7954C9')
         choice=st.selectbox('Explore repeat-booking evidence',options,key=state_key,format_func=lambda v: f'{v} ({n if v=="All analysed" else int(summary[v])})')
         show_evidence(matching_repeat_ids(labels,choice),choice+' — customer evidence',token+'_repeat_evidence')
 
@@ -430,7 +462,8 @@ with body:
                 st.subheader('Rating sentiment proxy')
                 fig=go.Figure(go.Pie(labels=['Positive','Neutral','Negative'],values=[positive,neutral,negative],hole=.72,marker_colors=['#6941c6','#e6bd6b','#d96b83'],textinfo='percent'))
                 fig.add_annotation(text=f'<b>{len(valid):,}</b>',x=.5,y=.5,showarrow=False,font_size=25)
-                st.plotly_chart(polish(fig),width="stretch",theme=None,config={"displaylogo":False,"scrollZoom":False})
+                st.plotly_chart(polish(fig),width="stretch",theme=None,config={"displaylogo":False,"scrollZoom":False,"modeBarButtonsToRemove":["toImage"]})
+                download_counts('Rating sentiment',pd.Series([positive,neutral,negative],index=['Positive','Neutral','Negative']),['#6941c6','#e6bd6b','#d96b83'],'rating')
         st.subheader('Explore service categories')
         st.caption('AI-generated illustrative photography · Statistics cover classified reviews only')
         service_names={'AC':'AC servicing & repair','Salon':'Salon & beauty','Cleaning':'Home cleaning','Appliance repair':'Appliance repair','Plumbing/electrical':'Plumbing & electrical','Pest control':'Pest control'}
@@ -461,14 +494,15 @@ with body:
             for col,field,title in [(l,'pain','Customer pain points'),(r,'sentiment','AI text sentiment')]:
                 with col:
                     with st.container(border=True):
-                        st.subheader(title); counts=a[field].value_counts().sort_values(); fig=count_chart(counts); st.plotly_chart(fig,width='stretch',theme=None,config={'displaylogo':False,'scrollZoom':False})
+                        st.subheader(title); counts=a[field].value_counts().sort_values(); fig=count_chart(counts); st.plotly_chart(fig,width='stretch',theme=None,config={'displaylogo':False,'scrollZoom':False,'modeBarButtonsToRemove':['toImage']})
+                        download_counts(title,counts,'#6941C6',field)
             st.subheader('Service categories')
             st.caption(f'Counts cover {len(a):,} classified reviews out of {len(df):,}. Click a bar or select a category below.')
             category_counts=a.category.fillna('Unknown').value_counts()
             cat_options=['All classified']+category_counts.index.tolist()
             st.session_state.setdefault('overview_category','All classified')
             if st.session_state.overview_category not in cat_options: st.session_state.overview_category='All classified'
-            selectable_counts(category_counts,'overview_category_chart','overview_category')
+            selectable_counts(category_counts,'overview_category_chart','overview_category','Service categories')
             cat=st.selectbox('Explore service category evidence',cat_options,key='overview_category',format_func=lambda x:f'{x} ({len(a) if x=="All classified" else int(category_counts[x])})')
             ids=a.Review_ID if cat=='All classified' else a.loc[a.category.fillna('Unknown').eq(cat),'Review_ID']
             show_evidence(ids,'Service category evidence','overview_service')
@@ -609,12 +643,12 @@ with body:
             st.subheader('Multi-label pain points')
             series=pd.Series(counts); series=series[series.gt(0)].sort_values()
             if len(series):
-                selectable_counts(series,'pain_chart_'+category,'insight_focus','Pain: ')
+                selectable_counts(series,'pain_chart_'+category,'insight_focus','Pain points · '+category,'Pain: ')
             else: st.info('No pain points identified yet.')
         with r:
             st.subheader('Customer journey friction'); stages=subset[subset.pain.ne('None')].stage.value_counts()
             if len(stages):
-                selectable_counts(stages,'stage_chart_'+category,'insight_focus','Stage: ',color='#7954C9')
+                selectable_counts(stages,'stage_chart_'+category,'insight_focus','Journey friction · '+category,'Stage: ',color='#7954C9')
             else: st.info('No journey friction identified yet.')
         options=['Select a chart topic']+['Pain: '+x for x in counts if counts[x]]+['Stage: '+x for x in stages.index]
         focus=st.session_state.get('insight_focus',options[0])
