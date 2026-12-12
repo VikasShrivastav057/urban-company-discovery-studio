@@ -1,6 +1,6 @@
 # Urban Company Discovery Studio — AI Evidence Log
 **Version:** V8.5 · **Audit date:** 11 December 2026  
-**Status:** Research and automated integrity checks recorded. Independent human validation and live browser acceptance testing pending.
+**Status:** Public access, chart downloads and data exports verified. Independent human labels and successful live Groq generation remain pending.
 
 ## Objective and method
 Discover customer-side opportunities to improve the share of eligible anchor customers who complete another eligible service within 90 days. A review is not a transaction record. Redos, warranty claims and refunded bookings do not qualify, and InstaHelp is excluded from the anchor scope. Unknown repeat status is not a non-returner.
@@ -73,7 +73,12 @@ Use the fixed random sample of 20 review IDs from the app's Manual validation pa
 
 Record two or three genuine cases of rejected or corrected AI output: review ID, original AI label, independent human label, justification, and effect on the resulting insight. Do not invent disagreements or present assistant-generated labels as independent human work. This document must be updated with the exported results before final submission.
 
-## Software and deployment limitations
-V8.5 source has retrieval/no-match handling, scope and sensitivity comparisons, a behaviour evidence map and a validation export. The saved CSV integrity tests above were executed. The live Streamlit address could not be accessed from the current testing environment, so signed-out browser interaction, live model calls, and full production acceptance are not verified.
+## Production checks
+
+Chrome Incognito opened the public V8.5 dashboard without a sign-in prompt and displayed 1,500 of 1,500 classified reviews. Visitor tests opened all ten pages at a 390-pixel viewport. Ten downloaded chart images decoded as nonblank PNGs. The review CSVs matched the source on all 1,500 IDs, review texts and ratings. Manual validation and Evidence Log exports passed a session-only test with a clearly marked QA label. A new session returned to zero comparisons.
+
+Release-code checks for the December 11 retrieval fix used the full dataset. The major-issues question counted primary and secondary labels across all 1,500 reviews. Customer support appeared in 197 (13.1%). The combined AC refund query returned one review matching both topics, ID `8ca904b9-96ee-49a3-b4cd-8de46fe2cbe3`. A standalone AC query returned 15 and an unrelated term returned zero. [Retrieval fix](https://github.com/VikasShrivastav057/urban-company-discovery-studio/commit/06ba5a3feac37a60b787ddd15769508d5c8d0a6b)
+
+Live Groq generation returned a credential or model-access error during browser testing. The saved-evidence response worked. The blind worksheet still requires independent review before reporting human agreement.
 
 [Discovery Engine](https://urban-company-discovery-studio.streamlit.app/) · [Source repository](https://github.com/VikasShrivastav057/urban-company-discovery-studio)
