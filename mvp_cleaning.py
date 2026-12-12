@@ -231,9 +231,12 @@ def ai_topics(job):
     try:
         key = os.getenv("GROQ_API_KEY")
         if not key:
-            key = st.secrets.get("GROQ_API_KEY", "")
-        if not key:
-            return fallback, "Catalogue matching (AI unavailable)", ""
+            try:
+                key = st.secrets.get("GROQ_API_KEY", "")
+            except Exception:
+                key = ""
+        if not key or not str(key).strip():
+            return fallback, "Catalogue matching (AI unavailable: key not configured)", ""
         # Do not send obvious contact details to the model.
         clean = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email removed]", job)
         clean = re.sub(r"(?<!\d)(?:\+91[\s-]*)?[6-9]\d{9}(?!\d)", "[phone removed]", clean)
@@ -248,13 +251,16 @@ def ai_topics(job):
             "If multiple independent supported jobs are requested, choose only those explicitly requested. "
             "Allowed topics: " + json.dumps(TOPICS, ensure_ascii=False)
         )
-        model = os.getenv("GROQ_MVP_MODEL", "llama-3.3-70b-versatile")
-        response = Groq(api_key=key, timeout=12, max_retries=0).chat.completions.create(
+        model = os.getenv("GROQ_MVP_MODEL", "openai/gpt-oss-120b")
+        if model in {"llama-3.3-70b-versatile", "llama-3.1-8b-instant"}:
+            model = "openai/gpt-oss-120b"
+        response = Groq(api_key=str(key).strip(), timeout=25, max_retries=0).chat.completions.create(
             model=model,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": clean}],
             temperature=0,
             response_format={"type": "json_object"},
-            max_tokens=250,
+            max_completion_tokens=1024,
+            **({"reasoning_effort": "low"} if model in {"openai/gpt-oss-120b", "openai/gpt-oss-20b"} else {}),
         )
         data = json.loads(response.choices[0].message.content)
         action = data.get("action")
@@ -273,9 +279,12 @@ def ai_topics(job):
         if not valid:
             return [], "AI: no suitable verified option", ""
         return valid, "AI-guided catalogue lookup", ""
-    except Exception:
-        # Explicitly disclose degradation; never silently claim a successful AI call.
-        return fallback, "Catalogue matching (AI unavailable)", ""
+    except Exception as exc:
+        # Expose only safe diagnostic categories, not raw errors, keys or user inputs.
+        status = getattr(exc, "status_code", None)
+        reasons = {400: "request or model configuration rejected", 401: "API key rejected", 403: "model access denied", 404: "model unavailable", 429: "rate limit or quota reached", 500: "provider error", 503: "provider temporarily unavailable"}
+        reason = reasons.get(status, "connection or response validation failed")
+        return fallback, f"Catalogue matching (AI unavailable: {reason})", ""
 
 
 def render():
@@ -283,7 +292,7 @@ def render():
 
     st.title("Help Me Choose")
     st.markdown("**Find the Urban Company service that fits your job.**")
-    st.caption("Independent NextLeap prototype · Delhi NCR public catalogue · MVP v1.3")
+    st.caption("Independent NextLeap prototype · Delhi NCR public catalogue · MVP v1.4")
     st.write("Describe the job you need. Compare covered services by listed charge, duration and scope. For uncovered jobs we offer a public catalogue link, not an invented recommendation.")
     st.caption("If AI routing is available, your description is sent to Groq. Do not include personal details.")
     with st.form("service_request"):
