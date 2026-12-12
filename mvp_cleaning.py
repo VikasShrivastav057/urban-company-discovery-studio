@@ -63,6 +63,8 @@ def generic_pest(text):
 def massage_topics(text):
     if not has(text, MASSAGE_MENTION):
         return []
+    if has(text, r"\b(?:upper[-\s]*back|lower[-\s]*back|back)\b") and not has(text, r"\b(?:shoulders?|neck)\b"):
+        return []  # No verified targeted back-only package in this snapshot.
     if has(text, r"\b(shoulders?|neck|kandhe?|gardan)\b|कंध|गर्दन"):
         return ["Shoulder massage"]
     if has(text, r"\b(head|scalp|foot|feet|prenatal|postnatal|pregnan\w*|sports)\b"):
@@ -151,6 +153,10 @@ def source_hint(text):
         if has(text, pattern):
             return SOURCES[key]
     return HOME
+
+
+def is_back_massage(job):
+    return has(job, MASSAGE_MENTION) and has(job, r"\b(?:upper[-\s]*back|lower[-\s]*back|back)\b") and not MEDICAL_REQUEST.search(job) and not declines_request(job) and not account_action(job)
 
 
 def offers_for(topic, text="", include_extras=False, order=SORT_OPTIONS[0]):
@@ -249,7 +255,12 @@ def ai_topics(job):
             "the covered catalogue, abstain. Do not substitute a different service. "
             "If the user says just AC service and does not say if it is broken or routine, clarify. "
             "If multiple independent supported jobs are requested, choose only those explicitly requested. "
-            "Allowed topics: " + json.dumps(TOPICS, ensure_ascii=False)
+            "A topic is a catalogue lookup category, not a claim that a standalone package exists. "
+            "For shoulder or neck massage, use Shoulder massage: matching listings are explicitly marked as add-ons or bundles. "
+            "For a targeted upper-back or lower-back massage without shoulder or neck requested, abstain because no exact package is documented. "
+            "For general relaxation use Relaxation massage. Never claim wellness massage treats pain. "
+            "Use the following catalogue descriptions to understand scope. Allowed topics: " + json.dumps(TOPICS, ensure_ascii=False)
+            + "\nCatalogue: " + json.dumps([{"topic": o.topic, "name": o.name, "scope": o.scope, "extra": o.extra} for o in OFFERS], ensure_ascii=False)
         )
         model = os.getenv("GROQ_MVP_MODEL", "openai/gpt-oss-120b")
         if model in {"llama-3.3-70b-versatile", "llama-3.1-8b-instant"}:
@@ -267,6 +278,9 @@ def ai_topics(job):
         raw = data.get("topics", [])
         quote = data.get("evidence", "")
         if action == "abstain":
+            # Offer a transparent catalogue-only match for explicit, narrow requests.
+            if fallback == ["Shoulder massage"] and has(job, r"\b(?:shoulders?|neck)\b") and has(job, MASSAGE_MENTION) and not has(job, r"\b(?:only|standalone|without|no add.ons?|no bundles?|injury|pain)\b"):
+                return fallback, "AI found no exact match; related catalogue options only", ""
             return [], "AI: no suitable verified option", ""
         if action == "clarify":
             return [], "AI: clarification needed", "Please describe the exact item and task, and whether it is routine maintenance or a fault."
@@ -292,7 +306,7 @@ def render():
 
     st.title("Help Me Choose")
     st.markdown("**Find the Urban Company service that fits your job.**")
-    st.caption("Independent NextLeap prototype · Delhi NCR public catalogue · MVP v1.4")
+    st.caption("Independent NextLeap prototype · Delhi NCR public catalogue · MVP v1.5")
     st.write("Describe the job you need. Compare covered services by listed charge, duration and scope. For uncovered jobs we offer a public catalogue link, not an invented recommendation.")
     st.caption("If AI routing is available, your description is sent to Groq. Do not include personal details.")
     with st.form("service_request"):
@@ -329,7 +343,18 @@ def render():
             if clarification:
                 st.info(clarification)
             elif not topics:
-                st.info("No verified package matched that request. Try adding the job or the item you need help with.")
+                if is_back_massage(job):
+                    st.info("A dedicated back-only massage is not verified in our catalogue. If you want, compare general relaxation options or head/neck/shoulder add-ons. These are not exact matches and do not guarantee targeted back work.")
+                    with st.expander("Compare optional related wellness services"):
+                        choice = st.radio("Which alternative would you like to explore?", ["General relaxation", "Head, neck and shoulder add-ons"], key=f"back_alternative_{st.session_state.get('service_revision', 0)}")
+                        alternative = "Relaxation massage" if choice == "General relaxation" else "Shoulder massage"
+                        st.caption("Optional alternatives only. Confirm the actual massage areas and current total with the official listing.")
+                        if alternative == "Shoulder massage":
+                            st.warning("These targeted options are add-ons, not verified standalone sessions.")
+                        for offer in offers_for(alternative, job):
+                            show_offer(st, offer)
+                else:
+                    st.info("No verified package matched that request. Try adding the job or the item you need help with.")
                 st.link_button("Browse relevant Urban Company listings", source_hint(job))
             else:
                 revision = st.session_state["service_revision"]
