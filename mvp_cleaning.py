@@ -1,218 +1,251 @@
-"""Source-grounded cleaning guidance for the independent NextLeap prototype."""
+"""Match natural-language service requests to verified catalogue entries."""
 
-from collections import Counter
-from dataclasses import dataclass
-from math import sqrt
 import re
 
-
-CATALOGUE = {
-    "Bathroom": "https://www.urbancompany.com/delhi-ncr-professional-cleaning-services",
-    "Kitchen": "https://www.urbancompany.com/delhi-ncr-professional-kitchen-cleaning",
-    "Full apartment": "https://www.urbancompany.com/delhi-ncr-professional-home-cleaning",
-}
-
-# Short training examples for a local, supervised text classifier. Confirm the
-# inferred area before matching a package. The model cannot create catalogue entries.
-EXAMPLES = {
-    "Bathroom": [
-        "bathroom toilet shower washroom limescale soap scum",
-        "bathroom wall tiles hard water stains toilet grime",
-        "scrub a dirty shower and clean the toilet",
-        "bathroom move in unused washroom floor tiles",
-        "toilet commode washroom tap white mineral deposits",
-    ],
-    "Kitchen": [
-        "kitchen oily sticky cabinets counter slab backsplash",
-        "grease on the kitchen tiles and greasy cupboard doors",
-        "kitchen chimney exhaust hood greasy filter mesh",
-        "clean the gas stove burner and kitchen chimney",
-        "sink and counter kitchen cooking oil stains",
-    ],
-    "Full apartment": [
-        "deep clean my entire apartment whole home all rooms",
-        "furnished flat full house clean rooms kitchen bathrooms balcony",
-        "moving into an empty vacant unfurnished flat clean everything",
-        "whole apartment furnished 2bhk move out all rooms",
-        "full home clean every room after moving out of my flat",
-    ],
-}
+from service_catalogue import HOME, OFFERS, SOURCES
 
 
-def terms(text):
-    words = re.findall(r"[a-z0-9]+", text.lower())
-    return Counter(word for word in words if len(word) > 2)
+TOPICS = tuple(dict.fromkeys(offer.topic for offer in OFFERS))
+SORT_OPTIONS = ("Best match", "Lowest listed charge", "Shortest listed duration")
+
+MASSAGE_MENTION = r"massage|massaj|maalish|malish|मालिश|मसाज|swedish|spa"
+MEDICAL_REQUEST = re.compile(
+    r"\b(physio(?:therapy|therapist)?|injur(?:y|ed|ies)|fracture|dislocation|"
+    r"numb(?:ness)?|tingl(?:e|ing)|pins and needles|arm weakness|weak arm|"
+    r"sharp pain|severe pain|after (?:a |my )?(?:fall|accident|surgery))\b",
+    re.I,
+)
+ACCOUNT_REQUEST = re.compile(
+    r"\b(cancel|reschedule|refund|track|change|complain about)\b.{0,55}\b(booking|appointment|order|payment|technician visit)\b", re.I
+)
+NO_SERVICE = re.compile(
+    r"\b(no (?:professional |paid )?(?:cleaning|service) needed|nothing to clean|already clean(?:ed)?|"
+    r"just routine upkeep|(?:do not|don't|dont) need (?:a |professional )?(?:cleaning|service|cleaner))\b",
+    re.I,
+)
+NOT_SUPPORTED_BATHROOM = re.compile(
+    r"\b(marble|commercial|mould|mold)\b", re.I
+)
 
 
-def normalize(vector):
-    length = sqrt(sum(count * count for count in vector.values()))
-    return {word: count / length for word, count in vector.items()} if length else {}
+def has(text, pattern):
+    return bool(re.search(pattern, text, flags=re.I))
 
 
-PROFILES = {
-    area: [normalize(terms(example)) for example in examples]
-    for area, examples in EXAMPLES.items()
-}
+def massage_topics(text):
+    if not has(text, MASSAGE_MENTION):
+        return []
+    if has(text, r"\b(shoulders?|neck|kandhe?|gardan)\b|कंध|गर्दन"):
+        return ["Shoulder massage"]
+    if has(text, r"\b(head|scalp|foot|feet|prenatal|postnatal|pregnan\w*|sports)\b"):
+        return []
+    return ["Relaxation massage"]
 
 
-def infer_area(description):
-    """Nearest-example cosine classifier with an abstention margin."""
-    query = normalize(terms(description))
-    scores = sorted(
-        (
-            (max(sum(weight * sample.get(word, 0) for word, weight in query.items())
-                 for sample in profile), area)
-            for area, profile in PROFILES.items()
-        ),
-        reverse=True,
+def appliance_topics(text):
+    topics = []
+    if has(text, r"\b(ac|a/c|air condition(?:er|ing)|split ac|window ac)\b|एसी") and not has(text, r"\b(uninstall\w*|install\w*|relocat\w*)\b"):
+        if has(text, r"\b(not cool\w*|no cooling|less cooling|fault|repair|leak\w*|noisy|broken|not working|diagnos\w*)\b|ठंडा नहीं"):
+            topics.append("AC diagnosis")
+        elif has(text, r"\b(maintenan\w*|clean\w*|foam|jet|service|servicing)\b"):
+            topics.append("AC maintenance")
+        else:
+            topics.extend(("AC maintenance", "AC diagnosis"))
+    if has(text, r"\b(washing machine|washer|laundry machine)\b") and not has(text, r"\b(uninstall\w*|install\w*|relocat\w*)\b"):
+        routine = has(text, r"\b(jet service|jet clean\w*|drum clean\w*|routine cleaning|maintenance)\b")
+        topics.append("Washing machine cleaning" if routine else "Washing machine check-up")
+    if has(text, r"\b(fridge|refrigerator|freezer)\b") and not has(text, r"\b(?:fridge|refrigerator) clean(?:ing)?\b"):
+        topics.append("Refrigerator check-up")
+    return topics
+
+
+def cleaning_topics(text):
+    if not has(text, r"\b(clean\w*|greas\w*|limescale|scrub\w*|soap scum|hard water stains?|safai)\b|सफाई|सफ़ाई"):
+        return []
+    results = []
+    if has(text, r"\b(full home|whole (home|house|flat|apartment)|full (flat|apartment|house)|entire (flat|apartment|home|house)|all rooms|unfurnished (flat|apartment)|furnished (flat|apartment))\b"):
+        if not has(text, r"\b(bungalow|duplex|villa)\b"):
+            results.append("Full apartment")
+    if has(text, r"\b(bathrooms?|washrooms?|shower|toilet|limescale|soap scum)\b") and not NOT_SUPPORTED_BATHROOM.search(text):
+        moving = has(text, r"\b(move.in|moving in|unused|new bathroom)\b")
+        results.append("Move-in bathroom cleaning" if moving else "Deep bathroom cleaning")
+    if has(text, r"\bchimney\b"):
+        if not has(text, r"\b(repair|fault|noise|broken|not working)\b"):
+            has_stove = has(text, r"\b(stove(?:top)?|burners?|hob|cooktop)\b")
+            results.append("Chimney and stove" if has_stove else "Kitchen chimney")
+    if has(text, r"\b(whole|full|complete|entire) kitchen\b|\bkitchen deep clean\w*\b"):
+        results.append("Whole kitchen")
+    elif has(text, r"\b(kitchen|cabinets?|backsplash|countertops?|slab)\b") and (
+        not has(text, r"\bchimney\b") or has(text, r"\b(cabinets?|countertops?|tiles|slab|sink)\b")
+    ):
+        if not has(text, r"\b(fridge cleaning|microwave cleaning|hob cleaning|only (?:fridge|microwave|stove)|kitchen fan cleaning)\b"):
+            results.append("Kitchen surfaces")
+    return results
+
+
+def detect_topics(text):
+    """Return distinct supported jobs without forcing a match for vague input."""
+    text = text.casefold()
+    if NO_SERVICE.search(text) or MEDICAL_REQUEST.search(text) or ACCOUNT_REQUEST.search(text):
+        return []
+    topics = massage_topics(text) + appliance_topics(text)
+    if has(text, r"\b(hair ?cut|hair trim|katting|barber)\b|बाल कट"):
+        topics.append("Haircut")
+    if has(text, r"\b(beard|shave|daadhi|dadhi)\b|दाढ़ी"):
+        if not has(text, r"\b(clean shave|shave only)\b"):
+            topics.append("Beard styling")
+    if has(text, r"\b(basin|sink)\b"):
+        if has(text, r"\b(block\w*|clog\w*|drainage|not draining)\b"):
+            topics.append("Basin blockage")
+        if has(text, r"\b(leak\w*|drip\w*)\b"):
+            topics.append("Basin leak")
+    if has(text, r"\b(switch(?:es|board)?|socket|power outlet)\b"):
+        topics.append("Switch or socket")
+    if has(text, r"\b(door|hinge)\b") and has(text, r"\b(wooden|repair|jammed|broken|stuck|hinge)\b"):
+        topics.append("Door repair")
+    if has(text, r"\b(cockroach(?:es)?|roaches|pest control|pest treatment)\b") and not has(text, r"\b(termite|bed bugs?|rats?|mosquitoes)\b"):
+        topics.append("Cockroach treatment")
+    # A fault in one of these fixtures is distinct from a cleaning request.
+    # Suppress a default cleaning match for explicitly non-cleaning jobs.
+    if not has(text, r"\b(leak\w*|blockage|clogged|cockroach(?:es)?|pest control|commercial|mould|mold|chimney repair)\b"):
+        topics.extend(cleaning_topics(text))
+    return list(dict.fromkeys(topics))
+
+
+def source_hint(text):
+    for pattern, key in (
+        (MASSAGE_MENTION, "overview"), (r"salon|waxing|facial|hair", "overview"),
+        (r"geyser|ac\b|appliance|install", "overview"), (r"pipe|plumb|toilet|tap|basin|sink|drain", "plumber"),
+        (r"fan|wire|electric|switch", "electrician"), (r"door|lock|carpenter|wood", "carpenter"),
+        (r"pest|cockroach|termite|roach", "pest"), (r"kitchen|chimney", "kitchen"),
+        (r"bathroom|shower|washroom", "bath"), (r"clean|home|apartment", "home"),
+    ):
+        if has(text, pattern):
+            return SOURCES[key]
+    return HOME
+
+
+def offers_for(topic, text="", include_extras=False, order=SORT_OPTIONS[0]):
+    results = [offer for offer in OFFERS if offer.topic == topic]
+    if topic == "Full apartment":
+        if has(text, r"\b(unfurnished|vacant|empty)\b"):
+            results = [offer for offer in results if offer.variant == "Unfurnished"]
+        elif has(text, r"\b(furnished|occupied)\b"):
+            results = [offer for offer in results if offer.variant == "Furnished"]
+    if topic == "Haircut" and not has(text, r"\btrim\b"):
+        results = [offer for offer in results if offer.variant != "Trim"]
+    if topic in {"Shoulder massage", "Relaxation massage", "Haircut"}:
+        women = has(text, r"\b(wom[ae]n|ladies|lady|wife|women's)\b")
+        men = has(text, r"\b(m[ae]n|male|gents?|husband|men's)\b")
+        if women != men:
+            catalogues = {"Spa for Women", "Hair Studio for Women"} if women else {
+                "Massage for Men Royale", "Salon for Men"
+            }
+            results = [offer for offer in results if offer.catalogue in catalogues]
+    explicit_bundle = (
+        topic == "Shoulder massage" and has(text, r"\b(full.body|bundle|swedish|deep tissue)\b")
+        or topic == "Cockroach treatment" and has(text, r"\b(include\w*|with) utensil removal\b")
     )
-    best, area = scores[0]
-    return area if best >= 0.28 and best - scores[1][0] >= 0.09 else None
+    if not include_extras and not explicit_bundle:
+        results = [offer for offer in results if offer.extra != "Bundle"]
+    if order == SORT_OPTIONS[1]:
+        results.sort(key=lambda offer: offer.charge)
+    elif order == SORT_OPTIONS[2]:
+        results.sort(key=lambda offer: (offer.minutes is None, offer.minutes or 0, offer.charge))
+    elif topic == "Haircut" and has(text, r"\btrim\b"):
+        results.sort(key=lambda offer: offer.variant != "Trim")
+    return results[:4]
 
 
-@dataclass(frozen=True)
-class Package:
-    name: str
-    scope: str
-    check: str
-    starting_price: int
+def duration(minutes):
+    if minutes is None:
+        return "Check listing for your variant"
+    hours, remainder = divmod(minutes, 60)
+    return " ".join(part for part in (
+        f"{hours} hr" if hours else "", f"{remainder} min" if remainder else ""
+    ) if part)
 
 
-PACKAGES = {
-    ("Bathroom", "Stains or buildup"): Package(
-        "Intense bathroom cleaning", "Machine scrubbing for the floor and tiles.",
-        "The listing excludes Italian marble floors and commercial bathrooms.", 549
-    ),
-    ("Bathroom", "Move-in or unused bathroom"): Package(
-        "Move-in bathroom cleaning", "Additional machine scrubbing of the floor and tiles.",
-        "Designed for a new or unused bathroom. Check the floor material before booking.", 629
-    ),
-    ("Kitchen", "Cabinets, tiles and sink"): Package(
-        "Cabinets, tiles & sink cleaning", "Deep cleaning of cabinets and surfaces such as tiles, slab and sink.",
-        "Check appliance coverage separately if that is part of the job.", 649
-    ),
-    ("Kitchen", "Chimney only"): Package(
-        "Regular chimney cleaning", "Steam cleaning of the exterior, mesh and filter.",
-        "Motor cleaning, repair and automatic chimney cleaning are excluded.", 399
-    ),
-    ("Kitchen", "Chimney and stove"): Package(
-        "Regular chimney & stove cleaning", "Cleaning for stovetop, burners, chimney mesh and filter.",
-        "Motor cleaning, repair and automatic chimney cleaning are excluded.", 548
-    ),
-    ("Kitchen", "Whole kitchen"): Package(
-        "Complete kitchen cleaning", "Steam cleaning of kitchen objects and surfaces.",
-        "Confirm exact appliance and internal cabinet coverage on the live listing.", 999
-    ),
-    ("Full apartment", "Furnished apartment"): Package(
-        "Furnished apartment - Home deep cleaning", "Cleaning across rooms, kitchen, bathrooms and balcony.",
-        "This package covers apartments. Confirm specialist items and any surface limitations.", 3899
-    ),
-    ("Full apartment", "Unfurnished apartment"): Package(
-        "Unfurnished apartment - Home deep cleaning", "Cleaning across rooms, kitchen, bathrooms and balcony.",
-        "This package covers vacant apartments. Confirm specialist items and any surface limitations.", 3599
-    ),
-}
-
-OTHER_AREAS = ("More than one area / another job", "No professional cleaning needed")
-OTHER_NEEDS = ("Just routine upkeep", "Something else / still unsure")
-BATHROOM_GUARD = ("Standard household bathroom with a non-marble floor",
-                  "Marble, commercial space or unsure")
-
-OUT_OF_SCOPE = re.compile(
-    r"\b(leak(?:ing|s)?|seepage|repair(?:s)?|plumber|plumbing|broken|blocked|clog(?:ged)?|mould|mold|pest|"
-    r"infestation|cockroach(?:es)?|hazardous|italian marble|commercial bathroom|bungalow|duplex)\b",
-    re.IGNORECASE,
-)
-NO_NEED = re.compile(
-    r"\b(?:no (?:professional )?(?:cleaning|service) needed|nothing to clean|already clean(?:ed)?|"
-    r"(?:do not|don't|dont) need (?:a |professional )?(?:cleaning|service|cleaner))\b",
-    re.IGNORECASE,
-)
-
-
-def match_job(description, area, need=None, bathroom=None):
-    if NO_NEED.search(description) or area == OTHER_AREAS[1] or need == OTHER_NEEDS[0]:
-        return "No paid package suggested for this request.", None
-    if OUT_OF_SCOPE.search(description) or area == OTHER_AREAS[0]:
-        return "No verified package covers this request. Browse the relevant catalogue or seek specialist advice.", None
-    if not area or not need:
-        return "Confirm the area and scope so we can check the catalogue.", None
-    if area == "Bathroom" and bathroom != BATHROOM_GUARD[0]:
-        return "This prototype cannot confirm package fit for this bathroom or floor material.", None
-    package = PACKAGES.get((area, need))
-    if package is None:
-        return "No verified match for the selected scope. You can revise your answers or browse the catalogue.", None
-    return f"Matches {area.lower()} and the scope you confirmed: {need.lower()}.", package
+def show_offer(st, offer):
+    with st.container(border=True):
+        st.subheader(offer.name)
+        badges = " · ".join(filter(None, (offer.catalogue, offer.extra)))
+        if badges:
+            st.caption(badges)
+        price_col, time_col = st.columns(2)
+        price_col.markdown(f"**{offer.basis}**")
+        price_col.write(f"₹{offer.charge:,}")
+        time_col.markdown("**Service duration**")
+        time_col.write(duration(offer.minutes))
+        st.markdown("**What’s included**")
+        st.write(offer.scope)
+        st.markdown("**Check before choosing**")
+        st.write(offer.check)
+        st.link_button("View official listing and slots", SOURCES[offer.source])
 
 
 def render():
     import streamlit as st
 
     st.title("Help Me Choose")
-    st.markdown("**Find a cleaning package that fits your job.**")
-    st.caption("Independent NextLeap prototype · Delhi NCR catalogue · No account or booking required")
-    st.markdown(
-        "Describe what needs cleaning, confirm the scope, and compare the result with the official listing. "
-        "Keep your description free of names, addresses and phone numbers."
-    )
-    with st.form("cleaning_job"):
-        description = st.text_area("What needs cleaning?", max_chars=500, placeholder="Example: Grease on my kitchen cabinets, tiles and sink")
-        submitted = st.form_submit_button("Check my task", type="primary")
-    if submitted:
-        if len(description.strip()) < 5:
-            st.session_state.pop("cleaning_input", None)
-            st.warning("Enter a short description of the work you need.")
-        else:
-            st.session_state.cleaning_input = description.strip()
-            st.session_state.cleaning_revision = st.session_state.get("cleaning_revision", 0) + 1
-            st.session_state.pop("cleaning_result", None)
-    job = st.session_state.get("cleaning_input")
-    if not job:
-        st.link_button("Back to Discovery Studio", "./")
-        return
+    st.markdown("**Find the Urban Company service that fits your job.**")
+    st.caption("Independent NextLeap prototype · Delhi NCR public catalogue")
+    st.write("Describe any service you need. Compare relevant options by charge, duration, and what’s included.")
+    with st.form("service_request"):
+        query = st.text_area(
+            "What service do you need?", max_chars=500,
+            placeholder="Try: shoulder massage, AC not cooling, or a blocked bathroom sink.",
+            help="Leave out names, addresses and phone numbers.",
+        )
+        submitted = st.form_submit_button("Find services", type="primary")
 
-    st.subheader("Confirm what you need")
-    guess = infer_area(job)
-    if guess:
-        st.info(f"Text classifier suggestion: {guess}. Check or change the area below.")
-    else:
-        st.caption("Select the area yourself. The text classifier needs more detail.")
-    areas = tuple(CATALOGUE) + OTHER_AREAS
-    revision = st.session_state.cleaning_revision
-    area = st.selectbox("Which area needs cleaning?", areas, index=areas.index(guess) if guess else None,
-                        key=f"clean_area_{revision}")
-    need = bathroom = None
-    if area in CATALOGUE:
-        needs = tuple(task for category, task in PACKAGES if category == area) + OTHER_NEEDS
-        need = st.selectbox("What needs attention?", needs, index=None, key=f"clean_scope_{revision}_{area}")
-    if area == "Bathroom" and need not in OTHER_NEEDS and need is not None:
-        bathroom = st.selectbox("What kind of bathroom is it?", BATHROOM_GUARD, index=None,
-                                key=f"clean_floor_{revision}")
-    inputs = (revision, area, need, bathroom)
-    ready = area in OTHER_AREAS or bool(need and (area != "Bathroom" or need in OTHER_NEEDS or bathroom))
-    if st.button("Find a package", type="primary", disabled=not ready):
-        st.session_state.cleaning_result = inputs
-    if st.session_state.get("cleaning_result") == inputs:
-        why, package = match_job(job, area, need, bathroom)
-        with st.container(border=True):
-            if package:
-                st.subheader(package.name)
-                st.write(why)
-                st.markdown("**What it covers**")
-                st.write(package.scope)
-                st.markdown("**Check before choosing**")
-                st.write(package.check)
-                st.markdown(f"**Catalogue snapshot · starts at ₹{package.starting_price:,}**")
-                st.caption("Public Delhi NCR listings checked 12 December 2026. Confirm the current price and availability with Urban Company.")
+    if submitted:
+        st.session_state["service_job"] = query.strip()
+        st.session_state["service_revision"] = st.session_state.get("service_revision", 0) + 1
+
+    job = st.session_state.get("service_job")
+    if submitted and (not job or len(job) < 3):
+        st.warning("Enter a short description of what you need.")
+    elif job:
+        if MEDICAL_REQUEST.search(job):
+            st.info("This guide lists wellness services. For an injury or ongoing symptoms, seek advice from a qualified healthcare professional.")
+            st.link_button("Read shoulder symptom guidance", "https://www.nhs.uk/symptoms/shoulder-pain/")
+        elif ACCOUNT_REQUEST.search(job):
+            st.info("Use your Urban Company account to manage an existing booking or payment.")
+            st.link_button("Open Urban Company", HOME)
+        elif NO_SERVICE.search(job):
+            st.info("No paid service suggested for this request.")
+        else:
+            topics = detect_topics(job)
+            if not topics:
+                st.info("No verified package matched that request. Try adding the job or the item you need help with.")
+                st.link_button("Browse relevant Urban Company listings", source_hint(job))
             else:
-                st.subheader("No package recommended")
-                st.write(why)
-            if area in CATALOGUE:
-                st.link_button("Check the official catalogue", CATALOGUE[area])
-    with st.expander("Browse catalogue without a recommendation"):
-        for category, url in CATALOGUE.items():
-            st.link_button(category, url)
-    st.link_button("Back to Discovery Studio", "./")
+                revision = st.session_state["service_revision"]
+                topic = topics[0]
+                if len(topics) > 1:
+                    topic = st.selectbox("Which job should we focus on?", topics, key=f"service_topic_{revision}")
+                st.markdown(f"**Matching services · {topic}**")
+                order = st.selectbox("Sort results", SORT_OPTIONS, key="service_sort")
+                extras = False
+                if any(offer.topic == topic and offer.extra == "Bundle" for offer in OFFERS):
+                    extras = st.checkbox("Include bundles with extra services")
+                matched = offers_for(topic, job, extras, order)
+                for offer in matched:
+                    show_offer(st, offer)
+                if not matched:
+                    st.info("No verified option matches those details.")
+                    st.link_button("Browse Urban Company listings", source_hint(job))
+                else:
+                    st.caption("Dec 2026 catalogue snapshot. Prices are in INR. Service duration is different from appointment availability. Use the official listing to check current totals and slots.")
+
+    with st.expander("Browse covered jobs"):
+        topic = st.selectbox("Select a service", TOPICS, index=None, key="service_browse")
+        if topic:
+            for offer in offers_for(topic):
+                show_offer(st, offer)
+            st.caption("Catalogue snapshot. Check the official listing for current charges and slots.")
+    st.link_button("Back to Discovery Studio", "https://urban-company-discovery-studio.streamlit.app/")
 
 
 if __name__ == "__main__":
