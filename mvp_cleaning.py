@@ -12,7 +12,9 @@ MASSAGE_MENTION = r"massage|massaj|maalish|malish|मालिश|मसाज|s
 MEDICAL_REQUEST = re.compile(
     r"\b(physio(?:therapy|therapist)?|injur(?:y|ed|ies)|fracture|dislocation|"
     r"numb(?:ness)?|tingl(?:e|ing)|pins and needles|arm weakness|weak arm|"
-    r"sharp pain|severe pain|after (?:a |my )?(?:fall|accident|surgery))\b",
+    r"sharp pain|severe pain|(?:upper\s*back|lower\s*back|back|neck|shoulders?|spine|arm)\s*(?:pain|ache|aches|hurts|soreness)|"
+    r"(?:pain|ache|soreness)\s+(?:in|around|near)\s+(?:my\s+|the\s+)?(?:upper\s*back|lower\s*back|back|neck|shoulders?|spine|arm)|"
+    r"after (?:a |my )?(?:fall|accident|surgery))\b",
     re.I,
 )
 ACCOUNT_REQUEST = re.compile(
@@ -281,7 +283,7 @@ def render():
 
     st.title("Help Me Choose")
     st.markdown("**Find the Urban Company service that fits your job.**")
-    st.caption("Independent NextLeap prototype · Delhi NCR public catalogue")
+    st.caption("Independent NextLeap prototype · Delhi NCR public catalogue · MVP v1.3")
     st.write("Describe the job you need. Compare covered services by listed charge, duration and scope. For uncovered jobs we offer a public catalogue link, not an invented recommendation.")
     st.caption("If AI routing is available, your description is sent to Groq. Do not include personal details.")
     with st.form("service_request"):
@@ -306,8 +308,7 @@ def render():
         st.warning("Enter a short description of what you need.")
     elif job:
         if MEDICAL_REQUEST.search(job):
-            st.info("This guide lists wellness services. For an injury or ongoing symptoms, seek advice from a qualified healthcare professional.")
-            st.link_button("Read shoulder symptom guidance", "https://www.nhs.uk/symptoms/shoulder-pain/")
+            st.info("It sounds like you may be describing a health symptom rather than requesting a specific home service. This guide cannot diagnose pain or recommend a massage as treatment. Please consult a qualified healthcare professional for persistent or concerning symptoms. If you only want a general relaxation service unrelated to treating pain, describe that service in a new search.")
         elif account_action(job):
             st.info("This guide cannot make or manage bookings. Use the official Urban Company website or app to do that yourself.")
             st.link_button("Open Urban Company", HOME)
