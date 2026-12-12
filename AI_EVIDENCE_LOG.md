@@ -81,4 +81,21 @@ Release-code checks for the December 11 retrieval fix used the full dataset. The
 
 Live Groq generation returned a credential or model-access error during browser testing. The saved-evidence response worked. The blind worksheet still requires independent review before reporting human agreement.
 
+A separate Cloud Browser opened the public V8.5 Overview and showed 1,500 of 1,500 analyses, 937 positive ratings, and 497 negative ratings (the latter counts reconcile to the displayed star breakdown). The Cloud Browser session ended before displaying the two new retrieval answers. Those two results have release-code verification only.
+
+| Page | Acceptance evidence |
+|---|---|
+| Overview | All four cards opened their details. The positive and negative cards returned 937 and 497 reviews. |
+| AI analysis | The production export contained all 1,500 saved classifications. Real-provider batch, pause and retry still need working Groq access. |
+| Research insights | The AC filter yielded 10 analysed, 0 explicit barriers and 9 meaningful reviews. All three cards opened details or an empty-state explanation. |
+| Customer behaviour | Four repeat-statement groups reconciled to 1,500. |
+| Opportunity discovery | Scope controls returned 1,449 core-focused records, 51 explicit InstaHelp mentions and 1,500 overall. The export contained 15 problems. |
+| Primary research | Five supplemental accounts exported. Both upload controls accepted and independently cleared sample data. |
+| Evidence explorer | The one-star filter returned 454 reviews. A search with no matches returned zero. |
+| Research assistant | Saved evidence answered visitor questions. Live Groq generation failed. |
+| Manual validation | The 20-row blind download, session-only QA label, comparison and CSV export worked. Independent assessment remains open. |
+| Evidence log | Downloaded Markdown reflected the session-only test correction. A new session showed zero comparisons. |
+
+Mobile checks used a 390 × 844 viewport for all ten pages and a 360 × 800 viewport for the AC view. Physical devices, every chart point, repeated toolbar controls and every filter combination remain unverified.
+
 [Discovery Engine](https://urban-company-discovery-studio.streamlit.app/) · [Source repository](https://github.com/VikasShrivastav057/urban-company-discovery-studio)
