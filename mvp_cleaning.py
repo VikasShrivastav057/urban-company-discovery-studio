@@ -20,7 +20,7 @@ ACCOUNT_REQUEST = re.compile(
 )
 NO_SERVICE = re.compile(
     r"\b(no (?:professional |paid )?(?:cleaning|service) needed|nothing to clean|already clean(?:ed)?|"
-    r"just routine upkeep|(?:do not|don't|dont) need (?:a |professional )?(?:cleaning|service|cleaner))\b",
+    r"just routine upkeep|(?:do not|don't|dont) need (?:a |any |professional |paid )?(?:cleaning|services?|cleaner))\b",
     re.I,
 )
 NOT_SUPPORTED_BATHROOM = re.compile(
@@ -195,6 +195,8 @@ def ai_topics(job):
     if MEDICAL_REQUEST.search(job) or ACCOUNT_REQUEST.search(job) or NO_SERVICE.search(job):
         return [], "Safety rule", ""
     fallback = detect_topics(job)
+    if has(job, r"\b(?:ac|a/c|air conditioner)\s+(?:service|servicing)\s*[.!?]?\s*$") and not has(job, r"\b(?:routine|maintenance|clean\w*|foam|jet|repair|fault|cool\w*)\b"):
+        return [], "Clarification needed", "Is this routine AC cleaning or an AC fault such as poor cooling?"
     try:
         key = os.getenv("GROQ_API_KEY")
         if not key:
@@ -303,6 +305,8 @@ def render():
                 matched = offers_for(topic, job, extras, order)
                 if matched and all(offer.extra == "Add-on" for offer in matched):
                     st.warning("Only add-on matches are documented. A standalone shoulder massage is not verified; a base session may be required. The listed charges below are not total session prices.")
+                if topic in {"Deep bathroom cleaning", "Move-in bathroom cleaning"} and has(job, r"\b(?:[2-9]|two|three|four|five|six|seven|eight|nine|multiple)\s+(?:bathrooms?|washrooms?)\b"):
+                    st.info("The catalogue shows the listed single-service price and duration. Confirm the quantity and total for all bathrooms on the official listing.")
                 for offer in matched:
                     show_offer(st, offer)
                 if not matched:
