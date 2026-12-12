@@ -1,6 +1,6 @@
 # Urban Company Discovery Studio — AI Evidence Log
-**Version:** V8.5 · **Audit date:** 11 December 2026  
-**Status:** Public access, chart downloads and data exports verified. Independent human labels and successful live Groq generation remain pending.
+**Version:** V8.5 · **Audit date:** 12 December 2026  
+**Status:** Prior production checks are recorded below. Human validation and correction audit completed on 12 December. Current public app access and successful live Groq generation still require verification.
 
 ## Objective and method
 Discover customer-side opportunities to improve the share of eligible anchor customers who complete another eligible service within 90 days. A review is not a transaction record. Redos, warranty claims and refunded bookings do not qualify, and InstaHelp is excluded from the anchor scope. Unknown repeat status is not a non-returner.
@@ -61,17 +61,44 @@ Reported repeats can include ineligible follow-ups. The 90-day rate cannot be ca
 ## Bias and research limitations
 Public feedback overrepresents expressive users and may miss silent non-returners. Compare positive and negative evidence, unique-text sensitivity, service scope and actual user interviews. Recruit recent eligible customers who returned and who did not, including people with no subsequent household need. Ask about provider choice and completed work; never infer unknown dates, cities or household types. Supplemental accounts are purposive examples, not a representative sample.
 
-## Independent human validation — pending
-Use the fixed random sample of 20 review IDs from the app's Manual validation page (random_state=42). Read the text and enter a primary label without revealing predictions. Record your own reasoning. Save, reveal comparisons, and export the results. Agreement = exact matching primary labels / comparable independently labelled records. Report both sample size and comparable count.
+## Human validation — completed 12 December 2026
 
-| Measure | Result |
-|---|---|
-| Target | 20 |
-| Fellow's independently supplied labels received for this log | 0 |
-| Agreement | Not yet measurable |
-| Genuine fellow corrections | Not yet documented |
+Fixed 20-review sample, joined by review ID to the saved offline Codex labels (None normalized to No issue). The fellow initially supplied 19 manual labels in the validation workbook. Originally recorded blind agreement was **16/19 (84.21%)**. The fellow reported accidental dropdown choices on items 1, 3 and 7; the corrected choices were supplied after model labels were revealed. Item 18 was then supplied by the fellow as No issue. Final coverage is 20/20 and corrected agreement is 20/20, **not a fresh blind accuracy estimate**. The original workbook is retained separately.
 
-Record two or three genuine cases of rejected or corrected AI output: review ID, original AI label, independent human label, justification, and effect on the resulting insight. Do not invent disagreements or present assistant-generated labels as independent human work. This document must be updated with the exported results before final submission.
+| # | Review ID | Evidence summary | Original human | Corrected human | Saved AI | Final |
+|---|---|---|---|---|---|---|
+| 1 | e44b4309-bd37-4cca-89b2-ad6f8ad128ab | Blocked new support chat | Customer support | App usability | App usability | Match |
+| 2 | 94ec5d26-d7cd-40dd-a356-7c203ab85c2c | Positive app/service | No issue | No issue | No issue | Match |
+| 3 | bc610e65-98e5-46d0-aab8-522df4d89919 | Unspecified unprofessional experience, uninstalling | Professional behaviour | Other | Other | Match |
+| 4 | 5871855e-dc15-4ebf-a97d-84fe51edc683 | Positive purifier and support | No issue | No issue | No issue | Match |
+| 5 | 2004f2d7-3568-4d05-9502-f515df4eb6dc | High price | High prices | High prices | High prices | Match |
+| 6 | f1eb5427-1640-4c0f-ad31-9a3c5deb9abe | Positive support | No issue | No issue | No issue | Match |
+| 7 | d22b1f96-4906-42e4-ae4d-7003f6d401e8 | Remote area availability | Service quality | Availability | Availability | Match |
+| 8 | f03e79b4-8db7-4e23-ad54-39994150b819 | Positive feedback | No issue | No issue | No issue | Match |
+| 9 | 102bdd23-f797-4048-b128-9893f9808f9d | Positive feedback | No issue | No issue | No issue | Match |
+| 10 | 5ec5c62a-e6fe-4831-b7d2-62804e924274 | Positive pest control | No issue | No issue | No issue | Match |
+| 11 | a1ea1fe8-9e7f-4823-a616-83357908ae80 | Positive professional | No issue | No issue | No issue | Match |
+| 12 | 17f1f4a9-9bfc-4a83-8ed5-954452d5ae45 | App icon not updated | App usability | App usability | App usability | Match |
+| 13 | 77be9460-80ce-4214-9c37-9a03d24dd270 | Positive service | No issue | No issue | No issue | Match |
+| 14 | c9febe5b-1977-4378-81a3-e6c4edfff786 | Positive provider | No issue | No issue | No issue | Match |
+| 15 | d0e46da6-2310-4131-a1a5-ad9d8a7f3fe1 | Positive service | No issue | No issue | No issue | Match |
+| 16 | 46469ba1-e776-40fb-a3b2-579a2b3e25df | High carpentry fee | High prices | High prices | High prices | Match |
+| 17 | 98d5187a-e64e-414a-ba2b-d7e45615d034 | Positive app | No issue | No issue | No issue | Match |
+| 18 | b257a2d6-ad2a-45f6-840d-170a673f16f8 | v good 👍 | Pending | No issue | No issue | Match |
+| 19 | de4e0aee-4722-44e5-9ac6-78cc6eff5e3a | Professional lacks expertise | Service quality | Service quality | Service quality | Match |
+| 20 | 28b95b12-d029-4915-8a0d-9b5e9e5116be | RO purifier fault and support barrier | Product reliability | Product reliability | Product reliability | Match |
+
+## Three approved AI output corrections (outside golden set)
+
+The assistant identified these from the saved export and the fellow approved all three on 12 December. These are separate audit examples, not additional blind labels. The original saved output is unchanged; suggested improvements are not claimed to be deployed.
+
+| Review ID and original evidence | Saved output | Approved correction and reason |
+|---|---|---|
+| ed70b9b8-3b53-4385-8821-dff6f17c7223 — payment deducted, booking not received, explicitly asks for refund | Primary Other; secondary Refund | Primary Refund; prefer the explicit specific issue to generic Other. |
+| 484f3092-549f-47ca-9e13-947508511c48 — "Booked twice for carpenter who never came" | Actual repeat; Availability | Repeated attempts, no completed repeat established; retain availability. Separate booking attempts and completions. |
+| 7a7f218d-a409-4251-8163-0194606437c9 — recommends local providers, uninstalling the app | Retention Unknown; repeat Unknown; switching Unknown; meaningful False | Negative repeat intent and local-provider preference; meaningful retention signal, no actual switch established. Recognize colloquial churn language. |
+
+These purposively selected cases illustrate failures; they are not an error-rate estimate.
 
 ## Production checks
 
@@ -79,7 +106,7 @@ Chrome Incognito opened the public V8.5 dashboard without a sign-in prompt and d
 
 Release-code checks for the December 11 retrieval fix used the full dataset. The major-issues question counted primary and secondary labels across all 1,500 reviews. Customer support appeared in 197 (13.1%). The combined AC refund query returned one review matching both topics, ID `8ca904b9-96ee-49a3-b4cd-8de46fe2cbe3`. A standalone AC query returned 15 and an unrelated term returned zero. [Retrieval fix](https://github.com/VikasShrivastav057/urban-company-discovery-studio/commit/06ba5a3feac37a60b787ddd15769508d5c8d0a6b)
 
-Live Groq generation returned a credential or model-access error during browser testing. The saved-evidence response worked. The blind worksheet still requires independent review before reporting human agreement.
+Live Groq generation returned a credential or model-access error during browser testing. The saved-evidence response worked. The prior browser test predated the completed human validation above.
 
 A separate Cloud Browser opened the public V8.5 Overview and showed 1,500 of 1,500 analyses, 937 positive ratings, and 497 negative ratings (the latter counts reconcile to the displayed star breakdown). The Cloud Browser session ended before displaying the two new retrieval answers. Those two results have release-code verification only.
 
@@ -93,7 +120,7 @@ A separate Cloud Browser opened the public V8.5 Overview and showed 1,500 of 1,5
 | Primary research | Five supplemental accounts exported. Both upload controls accepted and independently cleared sample data. |
 | Evidence explorer | The one-star filter returned 454 reviews. A search with no matches returned zero. |
 | Research assistant | Saved evidence answered visitor questions. Live Groq generation failed. |
-| Manual validation | The 20-row blind download, session-only QA label, comparison and CSV export worked. Independent assessment remains open. |
+| Manual validation | The 20-row blind download, session-only QA label, comparison and CSV export worked. The completed independent workbook assessment is documented above. |
 | Evidence log | Downloaded Markdown reflected the session-only test correction. A new session showed zero comparisons. |
 
 Mobile checks used a 390 × 844 viewport for all ten pages and a 360 × 800 viewport for the AC view. Physical devices, every chart point, repeated toolbar controls and every filter combination remain unverified.
