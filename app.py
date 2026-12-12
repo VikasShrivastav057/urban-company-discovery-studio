@@ -18,10 +18,10 @@ import base64
 import math
 from discovery_ui import count_chart, repeat_summary, matching_repeat_ids
 
-if st.query_params.get('mvp') == 'cleaning':
+if st.query_params.get('mvp') in {'services', 'cleaning'}:
     from mvp_cleaning import render
 
-    st.set_page_config(page_title='Help Me Choose | Cleaning', layout='centered')
+    st.set_page_config(page_title='Help Me Choose | Urban Company', layout='centered')
     render()
     st.stop()
 
@@ -224,7 +224,7 @@ with rail:
     with st.container(key='mobile_menu'):
         st.session_state.mobile_page = page
         st.selectbox('Discovery Studio · V8.5', PAGES, key='mobile_page', on_change=switch_page)
-    st.link_button('Try the Help Me Choose MVP', '?mvp=cleaning', width='stretch')
+    st.link_button('Try the Help Me Choose MVP', '?mvp=services', width='stretch')
     coverage = st.container()
     with st.expander('Data and settings'):
         upload = st.file_uploader('Upload review dataset', type=['csv','xlsx'])
