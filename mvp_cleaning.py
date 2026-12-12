@@ -32,6 +32,32 @@ def has(text, pattern):
     return bool(re.search(pattern, text, flags=re.I))
 
 
+def positive_request(text):
+    """Keep an explicit positive request when the user contrasts it with a rejected job."""
+    text = text.replace("’", "'").replace("‘", "'")
+    mixed = re.match(r"^\s*(?:i\s+)?(?:do not|don't|dont)\s+(?:need|want)\b.+?\bbut\s+(?:i\s+)?(?:do\s+)?(?:need|want)\s+(.+)$", text, re.I)
+    if mixed:
+        text = mixed.group(1)
+    # Only trim explicit exclusions, not symptoms such as 'AC not cooling'.
+    return re.split(r"\s+(?:but\s+)?not\s+(?:a|an|any)\s+", text, maxsplit=1, flags=re.I)[0]
+
+
+def declines_request(text):
+    text = positive_request(text)
+    return bool(NO_SERVICE.search(text) or re.match(
+        r"^\s*(?:i\s+)?(?:do not|don't|dont)\s+(?:need|want)\b", text, re.I))
+
+
+def account_action(text):
+    return bool(ACCOUNT_REQUEST.search(text) or re.match(
+        r"^\s*(?:please\s+)?(?:book|schedule|reserve)\s+(?:me\s+)?(?:a|an|the|my)\s+", text, re.I))
+
+
+def generic_pest(text):
+    return has(text, r"\b(pest control|pest treatment)\b") and not has(
+        text, r"\b(cockroach(?:es)?|roaches|termite|bed bugs?|rats?|mosquitoes)\b")
+
+
 def massage_topics(text):
     if not has(text, MASSAGE_MENTION):
         return []
@@ -85,9 +111,9 @@ def cleaning_topics(text):
 
 def detect_topics(text):
     """Return distinct supported jobs without forcing a match for vague input."""
-    text = text.casefold()
-    if NO_SERVICE.search(text) or MEDICAL_REQUEST.search(text) or ACCOUNT_REQUEST.search(text):
+    if declines_request(text) or MEDICAL_REQUEST.search(text) or account_action(text):
         return []
+    text = positive_request(text).casefold()
     topics = massage_topics(text) + appliance_topics(text)
     if has(text, r"\b(hair ?cut|hair trim|katting|barber)\b|बाल कट"):
         topics.append("Haircut")
@@ -103,7 +129,7 @@ def detect_topics(text):
         topics.append("Switch or socket")
     if has(text, r"\b(door|hinge)\b") and has(text, r"\b(wooden|repair|jammed|broken|stuck|hinge)\b"):
         topics.append("Door repair")
-    if has(text, r"\b(cockroach(?:es)?|roaches|pest control|pest treatment)\b") and not has(text, r"\b(termite|bed bugs?|rats?|mosquitoes)\b"):
+    if has(text, r"\b(cockroach(?:es)?|roaches)\b") and not has(text, r"\b(termite|bed bugs?|rats?|mosquitoes)\b"):
         topics.append("Cockroach treatment")
     # A fault in one of these fixtures is distinct from a cleaning request.
     # Suppress a default cleaning match for explicitly non-cleaning jobs.
@@ -192,9 +218,12 @@ def ai_topics(job):
     from groq import Groq
 
     # Explicit guardrails are checked before any network request.
-    if MEDICAL_REQUEST.search(job) or ACCOUNT_REQUEST.search(job) or NO_SERVICE.search(job):
+    if MEDICAL_REQUEST.search(job) or account_action(job) or declines_request(job):
         return [], "Safety rule", ""
+    job = positive_request(job)
     fallback = detect_topics(job)
+    if generic_pest(job) and not fallback:
+        return [], "Clarification needed", "Which pest are you dealing with? For example, cockroaches or another pest. We will only show a documented match."
     if has(job, r"\b(?:ac|a/c|air conditioner)\s+(?:service|servicing)\s*[.!?]?\s*$") and not has(job, r"\b(?:routine|maintenance|clean\w*|foam|jet|repair|fault|cool\w*)\b"):
         return [], "Clarification needed", "Is this routine AC cleaning or an AC fault such as poor cooling?"
     try:
@@ -279,10 +308,10 @@ def render():
         if MEDICAL_REQUEST.search(job):
             st.info("This guide lists wellness services. For an injury or ongoing symptoms, seek advice from a qualified healthcare professional.")
             st.link_button("Read shoulder symptom guidance", "https://www.nhs.uk/symptoms/shoulder-pain/")
-        elif ACCOUNT_REQUEST.search(job):
-            st.info("Use your Urban Company account to manage an existing booking or payment.")
+        elif account_action(job):
+            st.info("This guide cannot make or manage bookings. Use the official Urban Company website or app to do that yourself.")
             st.link_button("Open Urban Company", HOME)
-        elif NO_SERVICE.search(job):
+        elif declines_request(job):
             st.info("No paid service suggested for this request.")
         else:
             topics, route, clarification = st.session_state.get("service_route", (detect_topics(job), "Catalogue matching", ""))
@@ -302,7 +331,7 @@ def render():
                 extras = False
                 if any(offer.topic == topic and offer.extra == "Bundle" for offer in OFFERS):
                     extras = st.checkbox("Include bundles with extra services")
-                matched = offers_for(topic, job, extras, order)
+                matched = offers_for(topic, positive_request(job), extras, order)
                 if matched and all(offer.extra == "Add-on" for offer in matched):
                     st.warning("Only add-on matches are documented. A standalone shoulder massage is not verified; a base session may be required. The listed charges below are not total session prices.")
                 if topic in {"Deep bathroom cleaning", "Move-in bathroom cleaning"} and has(job, r"\b(?:[2-9]|two|three|four|five|six|seven|eight|nine|multiple)\s+(?:bathrooms?|washrooms?)\b"):
