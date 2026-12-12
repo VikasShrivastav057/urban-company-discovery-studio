@@ -18,6 +18,13 @@ import base64
 import math
 from discovery_ui import count_chart, repeat_summary, matching_repeat_ids
 
+if st.query_params.get('mvp') == 'cleaning':
+    from mvp_cleaning import render
+
+    st.set_page_config(page_title='Help Me Choose | Cleaning', layout='centered')
+    render()
+    st.stop()
+
 APP = Path(__file__).resolve().parent
 # Support both a normal installation and the side-by-side data/V8 folder.
 ROOT = APP.parent.parent if APP.parent.name == 'data' and (APP.parent.parent / 'app.py').exists() else APP
@@ -217,6 +224,7 @@ with rail:
     with st.container(key='mobile_menu'):
         st.session_state.mobile_page = page
         st.selectbox('Discovery Studio · V8.5', PAGES, key='mobile_page', on_change=switch_page)
+    st.link_button('Try the Help Me Choose MVP', '?mvp=cleaning', width='stretch')
     coverage = st.container()
     with st.expander('Data and settings'):
         upload = st.file_uploader('Upload review dataset', type=['csv','xlsx'])
