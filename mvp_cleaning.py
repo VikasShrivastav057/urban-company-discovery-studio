@@ -94,8 +94,8 @@ def appliance_topics(text):
             topics.append("AC maintenance")
         else:
             topics.extend(("AC maintenance", "AC diagnosis"))
-    if has(text, r"\b(washing machine|washer|laundry machine)\b") and not has(text, r"\b(uninstall\w*|install\w*|relocat\w*)\b"):
-        routine = has(text, r"\b(jet service|jet clean\w*|drum clean\w*|routine cleaning|maintenance)\b")
+    if has(text, r"\b(washing[-\s]*machines?|washers?|laundry machine|वॉशिंग मशीन)\b") and not has(text, r"\b(uninstall\w*|install\w*|relocat\w*)\b"):
+        routine = has(text, r"\b(washing[-\s]*machine cleaning|washer cleaning|jet service|jet clean\w*|drum clean\w*|routine cleaning|maintenance)\b")
         topics.append("Washing machine cleaning" if routine else "Washing machine check-up")
     if has(text, r"\b(fridge|refrigerator|freezer)\b") and not has(text, r"\b(?:fridge|refrigerator) clean(?:ing)?\b"):
         topics.append("Refrigerator check-up")
@@ -679,6 +679,17 @@ def ai_topics(job, category=None):
         return [], "Clarification needed", "Which pest are you dealing with? For example, cockroaches or another pest. We will only show a documented match."
     if has(job, r"\b(?:ac|a/c|air conditioner)\s+(?:service|servicing)\s*[.!?]?\s*$") and not has(job, r"\b(?:routine|maintenance|clean\w*|foam|jet|repair|fault|cool\w*)\b"):
         return [], "Clarification needed", "Is this routine AC cleaning or an AC fault such as poor cooling?"
+    # A diagnostic visit is a valid first step for a repair, even when
+    # there is no fixed-price repair package for the specific fault.
+    diagnostics = {"Washing machine check-up", "Refrigerator check-up",
+                   "AC diagnosis", "RO repair", "TV repair", "Microwave repair", "Fan repair"}
+    fault = has(job.casefold(), r"\b(?:repairs?|repairing|fix|broken|fault\w*|not working|not starting|not cooling|not draining|not spinning|won't start|leaking|kharab)\b|खराब|मरम्मत")
+    if not detected and re.fullmatch(r"(?:please |i need |my |a |the |repair |fix |service |for )*(?:machine|appliance|equipment)s?(?: repair| service| is| not working| broken| help| needed| please|[.!?])*", job.strip().casefold()):
+        return [], "Machine repair", "Which machine needs attention? Enter its name and the problem, such as ‘washing machine not spinning’ or ‘fridge not cooling’."
+    if fallback and set(fallback) <= diagnostics and (fault or "Washing machine check-up" in fallback) and not has(job.casefold(), r"\b(?:not a|except|without|instead of|install\w*|uninstall\w*|cleaning|maintenance|only parts|spare parts|buy|sell)\b"):
+        return fallback, "Catalogue match for appliance repair", ""
+    if not detected and fault and has(job.casefold(), r"\b(?:dishwasher|geyser|water heater|sewing|coffee|espresso|dryer|mixer|grinder|chimney|oven|vacuum|machines?|appliances?|equipment|printer|inverter|treadmill|cooler)\b"):
+        return [], "Repair availability", "This catalogue has no confirmed repair package for that equipment. Check Urban Company or the manufacturer's service centre for availability, inspection fees and timing."
     try:
         key = os.getenv("GROQ_API_KEY")
         if not key:
@@ -826,6 +837,8 @@ def render():
             st.markdown(f'<div class="uc-result-banner"><span class="uc-status">{escape(st.session_state.get("uc_result_category") or "ALL SERVICES")} · SERVICE GUIDE</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
             if clarification:
                 st.info(clarification)
+                if route == "Repair availability":
+                    st.link_button("Check Urban Company", SOURCES["geyser"] if has(job.casefold(), r"\b(?:geyser|water heater)\b") else HOME)
             elif not topics:
                 if (not category or category == "Salon & spa") and unsupported_massage_area(job):
                     st.info("You are looking for a massage focused on a specific body area. Our public catalogue does not document a standalone package for that area. Would you like to explore a broader wellness massage instead? Confirm the exact area with the provider before choosing.")
