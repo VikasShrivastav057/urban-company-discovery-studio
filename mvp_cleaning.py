@@ -319,17 +319,32 @@ def compare_offers(st, offers):
 def show_offer(st, offer, context="result"):
 
     from html import escape
-    with st.container(border=True):
-        badges = " · ".join(filter(None, (offer.catalogue, offer.extra))) or "Urban Company public catalogue"
-        st.markdown(f'<div class="uc-offer-tag">{escape(badges)}</div><h3 class="uc-offer-title">{escape(offer.name)}</h3>', unsafe_allow_html=True)
-        price_col, time_col = st.columns(2)
-        price_col.markdown(f'<div class="uc-metric"><small>{escape(offer.basis)}</small><strong>₹{offer.charge:,}</strong></div>', unsafe_allow_html=True)
-        time_col.markdown(f'<div class="uc-metric"><small>Service duration</small><strong>{escape(duration(offer.minutes))}</strong></div>', unsafe_allow_html=True)
-        st.markdown("**What's included**")
-        st.write(offer.scope)
-        st.markdown(f'<div class="uc-caveat"><strong>Before choosing</strong><br>{escape(offer.check)}</div>', unsafe_allow_html=True)
-        st.caption("Public catalogue snapshot · Verify current price and availability")
-        index = OFFERS.index(offer)
+    index = OFFERS.index(offer)
+    result = context == "matched"
+    with st.container(border=True, key=f"matchcard_{index}" if result else None):
+        if result:
+            apartment = offer.topic == "Full apartment"
+            title = offer.variant + " apartment" if apartment else offer.name
+            label = "Home deep cleaning" if apartment else " · ".join(filter(None, (offer.catalogue, offer.extra)))
+            tag = f'<div class="mc-label">{escape(label)}</div>' if label else ""
+            st.markdown(
+                f'<div class="mc-body">{tag}<h3>{escape(title)}</h3>'
+                f'<div class="mc-facts"><div>{escape(offer.basis)}<strong>₹{offer.charge:,}</strong></div>'
+                f'<div>Duration<strong>{escape(duration(offer.minutes))}</strong></div></div>'
+                f'<b>What’s included</b><div class="mc-scope">{escape(offer.scope)}</div>'
+                f'<div class="mc-note"><span aria-hidden="true">ⓘ</span><div>{escape(offer.check)}</div></div></div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            badges = " · ".join(filter(None, (offer.catalogue, offer.extra))) or "Urban Company public catalogue"
+            st.markdown(f'<div class="uc-offer-tag">{escape(badges)}</div><h3 class="uc-offer-title">{escape(offer.name)}</h3>', unsafe_allow_html=True)
+            price_col, time_col = st.columns(2)
+            price_col.markdown(f'<div class="uc-metric"><small>{escape(offer.basis)}</small><strong>₹{offer.charge:,}</strong></div>', unsafe_allow_html=True)
+            time_col.markdown(f'<div class="uc-metric"><small>Service duration</small><strong>{escape(duration(offer.minutes))}</strong></div>', unsafe_allow_html=True)
+            st.markdown("**What's included**")
+            st.write(offer.scope)
+            st.markdown(f'<div class="uc-caveat"><strong>Before choosing</strong><br>{escape(offer.check)}</div>', unsafe_allow_html=True)
+            st.caption("Public catalogue snapshot · Verify current price and availability")
         saved = index in saved_ids(st)
         a, b = st.columns([3, 2])
         a.markdown(f'<a class="uc-official-link" href="{escape(SOURCES[offer.source], quote=True)}" target="_blank" rel="noopener noreferrer">View official service ↗</a>', unsafe_allow_html=True)
@@ -338,6 +353,26 @@ def show_offer(st, offer, context="result"):
 
 UC_STYLE = """
 <style>
+.mc-heading{display:flex;align-items:center;gap:12px;margin:12px 0 4px;overflow-wrap:anywhere}
+.mc-heading h2{font-size:clamp(21px,3vw,27px)!important;line-height:1.25!important;padding:0!important;margin:0!important;letter-spacing:-.5px}
+.mc-heading small,.mc-label{display:block;color:#6234a7;font-size:13px;font-weight:650;margin-bottom:4px}
+.mc-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#595665;font-size:14px;margin-top:6px}
+.mc-summary b{color:#221e2c;font-size:17px}
+[class*="st-key-matchcard_"]{background:white!important;border:1px solid #e2dfee!important;border-radius:18px!important;padding:clamp(15px,2vw,22px)!important;box-shadow:0 4px 14px #25134508}
+.mc-body{color:#211c2c;font-size:15px;line-height:1.5}
+.mc-body h3{font-size:21px!important;line-height:1.3!important;padding:0!important;margin:0!important;letter-spacing:-.35px}
+.mc-facts{display:grid;grid-template-columns:1fr 1fr;background:#f5f2fc;border-radius:12px;padding:14px 0;margin:16px 0;font-size:13px;color:#57496d}
+.mc-facts>div{padding:0 14px;overflow-wrap:anywhere}
+.mc-facts>div+div{border-left:1px solid #ded5ef}
+.mc-facts strong{display:block;color:#261944;font-size:clamp(17px,2vw,21px);line-height:1.3;margin-top:3px}
+.mc-scope{color:#484451;margin-top:4px;min-height:3em}
+.mc-note{display:flex;gap:8px;padding-top:12px;border-top:1px solid #edeaf1;margin-top:12px;color:#585362;font-size:14px}
+.mc-note span{color:#6234a7;font-weight:bold}
+[class*="st-key-matchcard_"] .uc-official-link{background:#6033ac!important;color:white!important;border-color:#6033ac!important;min-height:44px;box-sizing:border-box}
+[class*="st-key-matchcard_"] .uc-official-link:hover{background:#482481!important}
+[class*="st-key-matchcard_"] button{min-height:44px;color:#562796!important;border-color:#d5c4f0!important}
+@media(max-width:640px){.mc-scope{min-height:0}.mc-facts>div{padding:0 9px}}
+
 [data-testid="stAppViewContainer"] {background:#f7f7f8;color:#17171c;}
 [data-testid="stMainBlockContainer"] {max-width:1160px;padding-top:4.5rem!important;padding-bottom:3rem;}
 [data-testid="stHeader"] {background:rgba(247,247,248,.94);}
@@ -819,7 +854,12 @@ def render():
         else:
             topics, route, clarification = st.session_state.get("service_route", (detect_topics(job), "Catalogue matching", ""))
             from html import escape
-            st.markdown(f'<div class="uc-result-banner"><span class="uc-status">{escape(st.session_state.get("uc_result_category") or "ALL SERVICES")} · SERVICE GUIDE</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
+            if topics and not clarification:
+                st.markdown(f'<div class="mc-heading"><div><small>Service matches</small><h2>{escape(job)}</h2></div></div>', unsafe_allow_html=True)
+                if "unavailable" in route or "related" in route:
+                    st.caption(route)
+            else:
+                st.markdown(f'<div class="uc-result-banner"><span class="uc-status">{escape(st.session_state.get("uc_result_category") or "ALL SERVICES")} · SERVICE GUIDE</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
             if clarification:
                 st.info(clarification)
                 if route == "Repair availability":
@@ -849,13 +889,12 @@ def render():
             else:
                 revision = st.session_state["service_revision"]
                 topic = topics[0]
-                if len(topics) > 1:
-                    topic = st.selectbox("What needs cleaning?" if route == "Cleaning options from the catalogue" else "Which job should we focus on?", topics, key=f"service_topic_{revision}")
-                st.markdown("### Your matching services")
-                st.caption(topic + " · Review the options below; choose only what you need.")
+                focus, sorting = st.columns([2, 1]) if len(topics) > 1 else (None, st)
+                if focus is not None:
+                    topic = focus.selectbox("What needs cleaning?" if route == "Cleaning options from the catalogue" else "Choose a service", topics, key=f"service_topic_{revision}")
                 if topic == "Back massage":
                     st.info("Back-focused wellness option. Confirm upper/lower-back scope on the official listing; this is not medical treatment.")
-                order = st.selectbox("Sort results", SORT_OPTIONS, key="service_sort")
+                order = sorting.selectbox("Sort by", SORT_OPTIONS, key="service_sort")
                 extras = False
                 if any(offer.topic == topic and offer.extra == "Bundle" for offer in OFFERS):
                     extras = st.checkbox("Include bundles with extra services")
@@ -865,7 +904,8 @@ def render():
                 if topic in {"Deep bathroom cleaning", "Move-in bathroom cleaning"} and has(job, r"\b(?:[2-9]|two|three|four|five|six|seven|eight|nine|multiple)\s+(?:bathrooms?|washrooms?)\b"):
                     st.info("The catalogue shows the listed single-service price and duration. Confirm the quantity and total for all bathrooms on the official listing.")
                 if matched:
-                    st.markdown(f"**{len(matched)} option{'s' if len(matched) != 1 else ''} found**")
+                    count = f"{len(matched)} option{'s' if len(matched) != 1 else ''}"
+                    st.markdown(f'<div class="mc-summary"><b>{count} · {escape(topic)}</b><span>Save up to 3 services to compare</span></div>', unsafe_allow_html=True)
                     # Use full-width cards on a phone; Streamlit stacks columns at narrow widths.
                     for i in range(0, len(matched), 2):
                         cols = st.columns(2) if len(matched[i:i+2]) > 1 else [st.container()]
