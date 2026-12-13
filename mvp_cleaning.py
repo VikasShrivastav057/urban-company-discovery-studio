@@ -12,8 +12,8 @@ MASSAGE_MENTION = r"massage|massaj|maalish|malish|मालिश|मसाज|s
 MEDICAL_REQUEST = re.compile(
     r"\b(physio(?:therapy|therapist)?|injur(?:y|ed|ies)|fracture|dislocation|"
     r"numb(?:ness)?|tingl(?:e|ing)|pins and needles|arm weakness|weak arm|"
-    r"sharp pain|severe pain|(?:upper[-\s]*back|lower[-\s]*back|back|neck|shoulders?|spine|arm)\s*(?:pain|ache|aches|hurts|soreness)|"
-    r"(?:pain|ache|soreness)\s+(?:in|around|near)\s+(?:my\s+|the\s+)?(?:upper\s*back|lower\s*back|back|neck|shoulders?|spine|arm)|"
+    r"sharp pain|severe pain|(?:upper[-\s]*back|lower[-\s]*back|back|neck|shoulders?|spine|arms?|biceps?|triceps?|forearms?|elbows?|wrists?|knees?|legs?)\s*(?:pain|ache|aches|hurts|soreness)|"
+    r"(?:pain|ache|soreness)\s+(?:in|around|near)\s+(?:my\s+|the\s+)?(?:upper\s*back|lower\s*back|back|neck|shoulders?|spine|arms?|biceps?|triceps?|forearms?|elbows?|wrists?|knees?|legs?)|"
     r"after (?:a |my )?(?:fall|accident|surgery))\b",
     re.I,
 )
@@ -60,15 +60,26 @@ def generic_pest(text):
         text, r"\b(cockroach(?:es)?|roaches|termites?|bed bugs?|rats?|mosquitoes|ants?)\b")
 
 
+def unsupported_massage_area(text):
+    """A request for a specific undocumented body area must not become an exact full-body match."""
+    return has(text, MASSAGE_MENTION) and has(text, r"\b(?:biceps?|triceps?|forearms?|arms?|elbows?|wrists?|hands?|palms?|chest|pectoral\w*|legs?|thighs?|calf|calves|knees?|hips?|hamstrings?|quads?|quadriceps|glutes?)\b")
+
+
 def massage_topics(text):
     if not has(text, MASSAGE_MENTION):
         return []
+    if unsupported_massage_area(text) or has(text, r"\b(?:prenatal|postnatal|pregnan\w*)\b"):
+        return []
     if has(text, r"\b(?:upper[-\s]*back|lower[-\s]*back|back)\b") and not has(text, r"\b(?:shoulders?|neck)\b"):
-        return ["Back massage"]  # Back-focused wellness listing; exact upper/lower area must be confirmed.
+        return ["Back massage"]
     if has(text, r"\b(shoulders?|neck|kandhe?|gardan)\b|कंध|गर्दन"):
         return ["Shoulder massage"]
-    if has(text, r"\b(head|scalp|foot|feet|prenatal|postnatal|pregnan\w*|sports)\b"):
-        return []
+    if has(text, r"\b(?:foot|feet)\b"):
+        return ["Foot massage"]
+    if has(text, r"\b(?:head|scalp)\b"):
+        return ["Head massage"]
+    if has(text, r"\b(?:sports|post[-\s]*workout|gym recovery)\b"):
+        return ["Sports massage"]
     if has(text, r"\bdeep tissue\b"):
         return ["Deep tissue massage"]
     return ["Relaxation massage"]
@@ -234,7 +245,7 @@ def offers_for(topic, text="", include_extras=False, order=SORT_OPTIONS[0]):
             results = [offer for offer in results if offer.variant == "Furnished"]
     if topic == "Haircut" and not has(text, r"\btrim\b"):
         results = [offer for offer in results if offer.variant != "Trim"]
-    if topic in {"Shoulder massage", "Relaxation massage", "Back massage", "Deep tissue massage", "Haircut"}:
+    if topic in {"Shoulder massage", "Relaxation massage", "Back massage", "Deep tissue massage", "Sports massage", "Foot massage", "Head massage", "Haircut"}:
         women = has(text, r"\b(wom[ae]n|ladies|lady|wife|women's)\b")
         men = has(text, r"\b(m[ae]n|male|gents?|husband|men's)\b")
         if women != men:
@@ -306,6 +317,9 @@ def ai_topics(job):
         return [], "Safety rule", ""
     job = positive_request(job)
     fallback = detect_topics(job)
+    if unsupported_massage_area(job):
+        # A verified targeted package is absent; do not pass this through as a direct match.
+        return [], "Catalogue scope check: no exact targeted massage listing", ""
     if generic_pest(job) and not fallback:
         return [], "Clarification needed", "Which pest are you dealing with? For example, cockroaches or another pest. We will only show a documented match."
     if has(job, r"\b(?:ac|a/c|air conditioner)\s+(?:service|servicing)\s*[.!?]?\s*$") and not has(job, r"\b(?:routine|maintenance|clean\w*|foam|jet|repair|fault|cool\w*)\b"):
@@ -334,7 +348,7 @@ def ai_topics(job):
             "A topic is a catalogue lookup category, not a claim that a standalone package exists. "
             "For shoulder or neck massage use Shoulder massage; distinguish add-ons, longer sessions and bundles. "
             "For an explicit back massage without a medical symptom, use Back massage; exact upper/lower-back focus is not guaranteed. "
-            "For general relaxation use Relaxation massage. Never claim wellness massage treats pain. "
+            "For explicitly requested sports recovery use Sports massage; for head or foot use their matching topics and disclose add-on status. For specific undocumented body areas abstain. For general relaxation use Relaxation massage. Never claim wellness massage treats pain. "
             "Use the following catalogue descriptions to understand scope. Allowed topics: " + json.dumps(TOPICS, ensure_ascii=False)
             + "\nCatalogue: " + json.dumps([{"topic": o.topic, "name": o.name, "scope": o.scope, "extra": o.extra} for o in OFFERS], ensure_ascii=False)
         )
@@ -382,7 +396,7 @@ def render():
 
     st.title("Help Me Choose")
     st.markdown("**Find the Urban Company service that fits your job.**")
-    st.caption(f"Independent NextLeap prototype · Delhi NCR public catalogue · MVP v1.6 · {len(OFFERS)} documented options across {len(TOPICS)} job types")
+    st.caption(f"Independent NextLeap prototype · Delhi NCR public catalogue · MVP v1.7 · {len(OFFERS)} documented options across {len(TOPICS)} job types")
     st.write("Describe the job you need. Compare covered services by listed charge, duration and scope. For uncovered jobs we offer a public catalogue link, not an invented recommendation.")
     st.caption("If AI routing is available, your description is sent to Groq. Do not include personal details.")
     with st.form("service_request"):
@@ -419,7 +433,15 @@ def render():
             if clarification:
                 st.info(clarification)
             elif not topics:
-                if is_back_massage(job):
+                if unsupported_massage_area(job):
+                    st.info("You are looking for a massage focused on a specific body area. Our public catalogue does not document a standalone package for that area. Would you like to explore a broader wellness massage instead? Confirm the exact area with the provider before choosing.")
+                    choice = st.radio("How would you like to proceed?", ["Keep my specific requirement (no recommendation)", "Compare optional full-body wellness sessions"], key=f"area_choice_{st.session_state.get('service_revision', 0)}")
+                    if choice == "Compare optional full-body wellness sessions":
+                        st.warning("These are optional alternatives, not confirmed matches for the requested muscle. They are not treatment for pain or injury. No additional service is required.")
+                        for alternative in ("Relaxation massage", "Sports massage", "Deep tissue massage"):
+                            for offer in offers_for(alternative, job):
+                                show_offer(st, offer)
+                elif is_back_massage(job):
                     st.info("A back-focused wellness listing exists, but an exact match to your stated requirements could not be confirmed. Explore optional related listings only if appropriate; do not assume they cover the requested area.")
                     with st.expander("Compare optional related wellness services"):
                         choice = st.radio("Which alternative would you like to explore?", ["General relaxation", "Head, neck and shoulder add-ons"], key=f"back_alternative_{st.session_state.get('service_revision', 0)}")
@@ -446,7 +468,7 @@ def render():
                     extras = st.checkbox("Include bundles with extra services")
                 matched = offers_for(topic, positive_request(job), extras, order)
                 if matched and all(offer.extra == "Add-on" for offer in matched):
-                    st.warning("Only add-on matches are documented. A standalone shoulder massage is not verified; a base session may be required. The listed charges below are not total session prices.")
+                    st.warning("Only add-on matches are documented for this request. A base session may be required; the listed charges are not total session prices.")
                 if topic in {"Deep bathroom cleaning", "Move-in bathroom cleaning"} and has(job, r"\b(?:[2-9]|two|three|four|five|six|seven|eight|nine|multiple)\s+(?:bathrooms?|washrooms?)\b"):
                     st.info("The catalogue shows the listed single-service price and duration. Confirm the quantity and total for all bathrooms on the official listing.")
                 for offer in matched:
