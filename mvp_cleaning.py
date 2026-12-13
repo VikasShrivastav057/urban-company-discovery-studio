@@ -47,6 +47,8 @@ def positive_request(text):
 
 def declines_request(text):
     text = positive_request(text)
+    if has(text, r"\b(?:koi|kuch)\s+(?:service\s+)?(?:nahi|nhi)\s+(?:chahiye|chaiye)\b|\b(?:service|cleaning|safai|massage)\s+(?:nahi|nhi)\s+(?:chahiye|chaiye)\b|नहीं चाहिए"):
+        return True
     return bool(NO_SERVICE.search(text) or re.fullmatch(r"\s*no (?:massage|haircut|cleaning|repair|service)(?: needed)?[.! ]*",text,re.I) or re.match(
         r"^\s*(?:i\s+)?(?:do not|don't|dont)\s+(?:need|want)\b", text, re.I))
 
@@ -1101,6 +1103,9 @@ def render():
         if len(query.strip()) >= 3 or query.strip().lower() in {"ac", "ro", "tv"}:
             with st.spinner("Checking the service request…"):
                 request = query.strip()
+                if declines_request(raw) or MEDICAL_REQUEST.search(raw) or account_action(raw):
+                    request = raw
+                    st.session_state["service_job"] = raw
                 extra = matches(city, request)
                 if len(request) >= 3 and extra and not has(request, r"\b(?:car|motorbike|motorcycle|scooter|vehicle|something|living room|drawing room)\b") and not detect_topics(request) and not nail_request(request) and not MEDICAL_REQUEST.search(request) and not account_action(request) and not declines_request(request) and not unsupported_massage_area(request) and not category and not has(request.casefold(), r"\b(?:cleaning|clean|safai|massage|spa)\b"):
                     st.session_state["service_route"] = ([], "Local directory", "")
