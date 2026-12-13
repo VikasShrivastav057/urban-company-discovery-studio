@@ -1245,13 +1245,12 @@ def render():
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.10 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.11 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
         if render_demo_checkout(st):
             return
     render_home_hero(st)
-    st.caption("MVP v2.9.10 · Simulated checkout only · No real booking or payment")
-    render_previous_bookings(st)
+    st.caption("MVP v2.9.11 · Simulated checkout only · No real booking or payment")
     from html import escape
     category = st.session_state.get("uc_selected_category")
     if category not in CATEGORY_TOPICS:
@@ -1428,6 +1427,8 @@ def render():
                     st.link_button("Browse Urban Company listings", source_hint(job))
                 else:
                     st.caption("Dec 2026 catalogue snapshot. Prices are in INR. Service duration is different from appointment availability. Use the official listing to check current totals and slots.")
+
+    render_previous_bookings(st)
 
     with st.expander("Explore featured services", expanded=not bool(st.session_state.get("service_job"))):
         render_featured(st)
