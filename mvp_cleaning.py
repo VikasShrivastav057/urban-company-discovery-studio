@@ -1159,8 +1159,12 @@ def render():
                 else:
                     st.caption("Dec 2026 catalogue snapshot. Prices are in INR. Service duration is different from appointment availability. Use the official listing to check current totals and slots.")
 
-    with st.expander("Browse the expanded Delhi NCR directory"):
-        browse(st, city, key="delhi")
+    with st.expander("Browse services across India"):
+        scope = st.radio("Browse by location", ["All India", "Selected location"], horizontal=True, key="directory_scope")
+        if scope == "All India":
+            national(st)
+        else:
+            browse(st, city, key="delhi")
     with st.expander("Explore service categories", expanded=not bool(st.session_state.get("service_job"))):
         st.caption("Choose a category, then tell the AI what you actually need. You can also search across all services.")
         st.button(("✓ " if category == "Carpentry & painting" else "") + "Carpentry & painting", key="category_carpentry_painting", on_click=set_category, args=("Carpentry & painting",), use_container_width=True, type="primary" if category == "Carpentry & painting" else "secondary")
