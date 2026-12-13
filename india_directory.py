@@ -5,6 +5,7 @@ City and menu keys point to the corresponding public pages under ROOT.
 """
 import re
 from html import escape
+from service_language import clarify, normalize
 ROOT = "https://www.urbancompany.com/"
 LABELS = ["Salon Prime for Women","Salon Prime for Men","Cleaning","AC & Appliance Repair","Electrician, plumber & carpenter","Native Water Purifier","Threading","Sofa cleaning","Spatula waxing","Washing machine check-up","Tap repair","Classic cleaning (2 bathrooms)","Full arms & underarms waxing","Haircut for men","Candle spa pedicure","Matcha detox ritual","Classic bathroom cleaning","Appliance cleaning package","Microwave cleaning","Peel-off face waxing","Foam-jet AC service","Gas refill & check-up","Washing machine jet service","Flush tank repair","Toilet seat cover installation","Beard trimming & styling","Beard color (with product)","Skin brightening facial","Charcoal de-toxifying cleanup","Face & neck detan","Chocolate & vanilla sole rejuvenating pedicure","Native M3 Pro","Native M3","Native M2 Pro","Native M1 Pro","Native M1","Native M0","Cherry blossom glow ritual","Korean Plant-peptide brightening facial","Roll-on waxing","InstaHelp by UC","Women's Salon & Spa","Men's Salon & Massage","Cleaning & Pest Control","Wall Makeover","Painting & Upgrade","Native Smart Lock","Native Air Conditioner","Bathroom & Kitchen Cleaning","Hair Studio for Women","AC Service & Repair","Intense bathroom cleaning","Stress relief Swedish massage","Firming Wine glow facial","Top-to-toe stress relief massage","Deep tissue massage","Full body massage & scrub","Elderly care massage","Stretch therapy","Head & shoulder massage","Quick comfort therapy","Leg relief massage","Back relief massage","Holistic de-stress massage","Head, neck & shoulder massage","Painting & Waterproofing","Full Home/ Book by Room Cleaning","Furnished apartment - Home deep cleaning","Dining table & chairs cleaning","Partial home cleaning","","Spatula waxing","Water Purifier Service & Installation","Deep chimney service","Geyser service","TV check-up","Microwave check-up","Switch replace/install","Electrician consultation","Drill (per hole)","Plumber consultation","Painting & Water - proofing","Full Home/ By Room Cleaning","Stove Service & Repair","Full home painting","Laptop Repair","Living & Bedroom Cleaning","Intense cleaning (2 bathroom)","Ceiling fan cleaning","New switchbox / switchboard installation","At home consultation","Regular chimney cleaning","Intense cleaning (3 bathroom)","Head massage","Foot massage","Refrigerator check-up","Gas stove/hob check-up","Fan repair","Double bed assembly","Clean shave","AC repair","Plumbers","Wall Panels","Kitchen Cleaning","Air Purifier Service","Spa Ayurveda","Fabric sofa cleaning","Fan cleaning","Unfurnished apartment - Home deep cleaning","Kitchen/Bathroom pest control (includes utensil removal)","Cirepil PR Visage face wax","Abhyangam full body stress relief massage","Abhyangam neck-to-toe stress relief massage","Large appliances","Kitchen sink cleaning","Ceiling & fan cobweb dusting (upto 1 room)","Mirror cleaning (additional)","Washbasin cleaning (additional)","Wall makeover","Cockroach control (includes utensil removal)","Cockroach control (no utensil removal)","Electricians","AC uninstallation","Ottoman","Carpenters consultation","Haircut for boys","Switchboard/switchbox repair","Fan repair (ceiling/exhaust/wall)","Bulb/tubelight holder installation","Home Painting","Crystal rose pedicure","Painting & Water proofing","Weekly / Bi-monthly Bathroom Cleaning","Drill & hang (wall decor)","Carpet cleaning","Flush tank repair (external PVC)","Women's Salon","Massage for Men","Sofa & Carpet Cleaning","Spa for Women","Gas stove check-up","Book a carpenter","Décor installation (Small)","Vedic signature full body pain relief massage","Washing machine installation","Mattress cleaning","Salon Prime","Bathroom Cleaning","Spatula waxing (Full arms, legs & underarms)","Flush tank repair (concealed)","Bathroom drainage removal","Socket replace/install","Roll-on waxing (Full arms & legs, underarm)","Jet spray installation","Switch/socket replacement","Door lock repair","Roll-on waxing (Full arms, legs & underarms)","Deep tissue pain relief massage","Wall panels consultation (Statement walls)","Grooming essentials","Spatula waxing (Full arms & legs, Underarm)","Cupboard repair & installation","Wall shelf installation","Door repair","Decorative lights installation (per 5m)","Minor wooden door repair","","Jet spray repair/replacement","Cabinet assembly","Electrician"]
 # Each item encodes label index, displayed charge and duration.
@@ -290,6 +291,7 @@ def upper_body_listing(name):
     return bool(re.search(r"\b(?:shoulders?|neck|back)\b", name, re.I) and "massage" in name.lower())
 
 def matches(city,query="",category="All categories"):
+    query=normalize(query)
     q=words(query)
     if query.strip() and not q:
         return []
@@ -365,6 +367,9 @@ def national(st):
         for row in inventory(city):
             index.setdefault(row[1].casefold(), {}).setdefault(city, []).append(row)
     search = st.text_input("Find a service anywhere in India", placeholder="Try laptop, nail extensions or InstaHelp", max_chars=100)
+    search = clarify(st,search,"national")
+    if search is None:
+        return
     names = sorted(index)
     if search.strip():
         terms = words(search)
@@ -372,7 +377,22 @@ def national(st):
             names = [name for name in names if upper_body_listing(name)]
             st.caption("Related back, neck and shoulder services. Check the areas covered before selecting.")
         else:
-            names = [name for name in names if terms and terms <= words(name)]
+            direct = [name for name in names if terms and terms <= words(name)]
+            if direct:
+                names = direct
+            else:
+                related = {}
+                for name in names:
+                    tokens = words(name)
+                    for key, extra in ALIASES.items():
+                        if re.search(r"\b"+key+r"\b",name):
+                            tokens.update(words(extra))
+                    shared = terms & tokens
+                    if shared - {"repair","service","cleaning","installation","fix","for","home","body"}:
+                        related[name] = len(shared)
+                names = sorted(related,key=related.get,reverse=True)
+                if names:
+                    st.caption("Related listings. Check that the package covers your request.")
     if not names:
         st.info("Try fewer words or choose a local directory above.")
         st.link_button("Search Urban Company", ROOT)
