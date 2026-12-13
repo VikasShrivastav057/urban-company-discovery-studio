@@ -348,12 +348,16 @@ def compare_offers(st, offers):
 def open_demo_checkout(index):
     import streamlit as st
     if isinstance(index, int) and 0 <= index < len(OFFERS):
+        st.session_state.pop("uc_checkout_day", None)
+        st.session_state.pop("uc_checkout_period", None)
         st.session_state["uc_demo_checkout"] = {"offer": index, "step": 1}
 
 
 def close_demo_checkout():
     import streamlit as st
     st.session_state.pop("uc_demo_checkout", None)
+    st.session_state.pop("uc_checkout_day", None)
+    st.session_state.pop("uc_checkout_period", None)
 
 
 def demo_checkout_step(step):
@@ -1037,14 +1041,15 @@ def render():
         return
     st.caption("Delhi NCR · Guided recommendations and booking preview. Select a location above to browse another area's listings.")
     if st.session_state.get("uc_demo_checkout"):
-        @st.dialog("Booking preview", on_dismiss=close_demo_checkout)
-        def booking_preview():
-            if not render_demo_checkout(st):
-                st.rerun()
-        booking_preview()
+        # Render a single, in-page checkout rather than replacing widgets inside
+        # a dialog while the featured carousel fragment is also refreshing.
+        st.caption("MVP v2.9.3 · Simulated checkout only · No real booking or payment")
+        st.markdown("## Booking preview")
+        if render_demo_checkout(st):
+            return
     render_home_hero(st)
     render_featured(st)
-    st.caption("MVP v2.9.2 · Simulated checkout only · No real booking or payment")
+    st.caption("MVP v2.9.3 · Simulated checkout only · No real booking or payment")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
