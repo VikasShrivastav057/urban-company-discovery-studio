@@ -2,6 +2,7 @@
 
 import re
 
+from service_language import clarify
 from service_catalogue import HOME, OFFERS, SOURCES
 
 
@@ -46,7 +47,7 @@ def positive_request(text):
 
 def declines_request(text):
     text = positive_request(text)
-    return bool(NO_SERVICE.search(text) or re.match(
+    return bool(NO_SERVICE.search(text) or re.fullmatch(r"\s*no (?:massage|haircut|cleaning|repair|service)(?: needed)?[.! ]*",text,re.I) or re.match(
         r"^\s*(?:i\s+)?(?:do not|don't|dont)\s+(?:need|want)\b", text, re.I))
 
 
@@ -602,7 +603,7 @@ def allowed_topics(category=None):
 def set_category(category=None):
     import streamlit as st
     st.session_state["uc_selected_category"] = category
-    for key in ("service_job", "service_route", "service_input", "uc_result_category", "uc_featured_pending"):
+    for key in ("language_raw", "language_resolved", "service_job", "service_route", "service_input", "uc_result_category", "uc_featured_pending"):
         st.session_state.pop(key, None)
 
 
@@ -908,6 +909,10 @@ def ai_topics(job, category=None):
         return fallback, "Salon catalogue", ""
     if upper_body_request(job) and set(fallback) == {"Shoulder massage", "Back massage"}:
         return fallback, "Related upper-body services", ""
+    if fallback and set(fallback) <= {"Shoulder massage","Back massage","Foot massage","Head massage","Sports massage","Deep tissue massage","Relaxation massage","Manicure","Pedicure","Manicure and pedicure","Haircut","Beard styling"} and re.fullmatch(r"(?:please |i need |i want )?(?:(?:full body|back|head|foot|neck|shoulder|sports|deep tissue|relaxation) massage|haircut|beard styling|manicure(?: and pedicure)?|pedicure)(?: for (?:men|women))?", phrase):
+        return fallback, "Catalogue match", ""
+    if fallback and phrase in {"ac repair","washing machine","water purifier","tv","fridge","microwave","tap repair","fan repair"}:
+        return fallback, "Catalogue match", ""
     if generic_pest(job) and not fallback:
         return [], "Clarification needed", "Which pest are you dealing with? For example, cockroaches or another pest. We will only show a documented match."
     if has(job, r"\b(?:ac|a/c|air conditioner)\s+(?:service|servicing)\s*[.!?]?\s*$") and not has(job, r"\b(?:routine|maintenance|clean\w*|foam|jet|repair|fault|cool\w*)\b"):
@@ -921,6 +926,8 @@ def ai_topics(job, category=None):
     fault = has(job.casefold(), r"\b(?:repairs?|repairing|fix|broken|fault\w*|not working|not starting|not cooling|not draining|not spinning|won't start|leaking|kharab)\b|खराब|मरम्मत")
     if not detected and re.fullmatch(r"(?:please |i need |my |a |the |repair |fix |service |for )*(?:machine|appliance|equipment)s?(?: repair| service| is| not working| broken| help| needed| please|[.!?])*", job.strip().casefold()):
         return [], "Machine repair", "Which machine needs attention? Enter its name and the problem, such as ‘washing machine not spinning’ or ‘fridge not cooling’."
+    if fallback in (["AC maintenance"], ["AC installation"], ["AC uninstallation"], ["RO filter check"], ["RO installation"], ["RO uninstallation"]) and len(phrase.split()) <= 4:
+        return fallback, "Catalogue match", ""
     if fallback and set(fallback) <= diagnostics and (fault or "Washing machine check-up" in fallback) and not has(job.casefold(), r"\b(?:not a|except|without|instead of|install\w*|uninstall\w*|cleaning|maintenance|only parts|spare parts|buy|sell)\b"):
         return fallback, "Catalogue match for appliance repair", ""
     if not detected and fault and has(job.casefold(), r"\b(?:dishwasher|geyser|water heater|sewing|coffee|espresso|dryer|mixer|grinder|chimney|oven|vacuum|machines?|appliances?|equipment|printer|inverter|treadmill|cooler)\b"):
@@ -1023,7 +1030,9 @@ def render():
             search = st.form_submit_button("Search services", type="primary", use_container_width=True)
         if search:
             st.session_state["india_job"] = request.strip()
-        browse(st, city, st.session_state.get("india_job", ""))
+        local_query = clarify(st, st.session_state.get("india_job", ""), "local_"+city)
+        if local_query is not None:
+            browse(st, city, local_query)
         st.caption("Independent prototype · Public directory snapshot. This view links to Urban Company for local booking. The guided checkout demo is available in Delhi NCR.")
         return
     st.caption("Delhi NCR · Guided recommendations and booking preview. Select a location above to browse another area's listings.")
@@ -1054,6 +1063,16 @@ def render():
 
     featured_requested = st.session_state.pop("uc_featured_pending", False)
     if submitted or featured_requested:
+        st.session_state["language_raw"] = query.strip()
+        st.session_state.pop("language_resolved", None)
+    raw = st.session_state.get("language_raw", "")
+    resolved = clarify(st,raw,"guide") if raw else ""
+    changed = resolved is not None and resolved != st.session_state.get("language_resolved", "")
+    if resolved is None:
+        st.session_state.pop("service_job", None)
+    elif submitted or featured_requested or changed:
+        st.session_state["language_resolved"] = resolved
+        query = resolved
         st.session_state["service_job"] = query.strip()
         st.session_state["service_revision"] = st.session_state.get("service_revision", 0) + 1
         if len(query.strip()) >= 3 or query.strip().lower() in {"ac", "ro", "tv"}:
@@ -1069,7 +1088,7 @@ def render():
             st.session_state["service_route"] = ([], "", "")
 
     job = st.session_state.get("service_job")
-    if (submitted or featured_requested) and (not job or (len(job) < 3 and job.lower() not in {"ac", "ro", "tv"})):
+    if resolved is not None and (submitted or featured_requested) and (not job or (len(job) < 3 and job.lower() not in {"ac", "ro", "tv"})):
         st.warning("Enter a short description of what you need.")
     elif job:
         if MEDICAL_REQUEST.search(job):
