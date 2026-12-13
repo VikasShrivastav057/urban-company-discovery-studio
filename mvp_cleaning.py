@@ -374,6 +374,20 @@ UC_STYLE = """
 .st-key-uc_floating_card .uc-feature-cat{font-size:10px;}.st-key-uc_floating_card .uc-feature-price{margin:4px 0 2px;font-size:11px;}.st-key-uc_floating_card .uc-feature-price strong{font-size:20px;}.st-key-uc_floating_card .uc-feature-duration{font-size:12px;}.st-key-uc_floating_card [data-testid="stCaptionContainer"] p{font-size:12px;line-height:1.35;}.st-key-uc_floating_card [data-testid="stButton"] button,.st-key-uc_floating_card .uc-official-link{min-height:40px;padding:7px 9px;font-size:12px;}.st-key-uc_floating_card [data-testid="stButton"] button p{font-size:12px;}.st-key-uc_floating_card .uc-official-link{box-sizing:border-box;}@media(max-width:640px){.st-key-uc_floating_card [data-testid="stImage"] img{aspect-ratio:16/10;}.st-key-uc_floating_card [data-testid="stButton"] button,.st-key-uc_floating_card .uc-official-link{min-height:44px;}}
 .st-key-uc_history_cover{background:white!important;border:1px solid #e5dfed!important;border-radius:18px!important;padding:14px!important;box-shadow:0 6px 18px rgba(42,25,70,.06);}.st-key-uc_history_cover [data-testid="stImage"] img{width:100%!important;aspect-ratio:16/8;object-fit:cover;border-radius:12px;}.uc-history-heading{font-size:clamp(21px,2.5vw,27px)!important;line-height:1.15!important;margin:5px 0 8px!important;color:#17171c;}.uc-history-intro{font-size:14px;line-height:1.5;color:#54496c;margin:0 0 8px;}.st-key-uc_history_cover [data-testid="stButton"] button{background:#f1ebfc!important;color:#513195!important;border:1px solid #e0d4f4!important;}@media(max-width:640px){.st-key-uc_history_cover{padding:10px!important;}}
 .uc-top-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 15px;}.uc-top-chips .uc-chip{margin:0;}@media(max-width:640px){.uc-top-chips{gap:4px;margin-bottom:12px;}.uc-top-chips .uc-chip{font-size:11px;padding:6px 9px;}}
+
+/* Compact, high-contrast hero with the photo confined to the banner. */
+.st-key-uc_home_cover{background:#fff!important;border:1px solid #e7e3ec!important;border-radius:22px!important;padding:14px!important;box-shadow:0 7px 25px rgba(35,24,56,.05);}
+.uc-cover-intro{background-color:#30204f;border-radius:16px;padding:24px 28px 25px;margin:0;min-height:unset;overflow:hidden;}
+.uc-cover-intro .uc-cover-eyebrow{display:inline-flex;align-items:center;gap:7px;color:#fff;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.24);border-radius:30px;padding:6px 11px;font-size:10px;font-weight:750;letter-spacing:1.4px;margin-bottom:12px;}
+.uc-cover-sparkle{font-size:13px;color:#e0ccff;}
+.uc-cover-intro h1{font-size:clamp(28px,3.7vw,40px)!important;font-weight:800;line-height:1.07!important;letter-spacing:-1.15px;color:#fff!important;padding:0!important;margin:0 0 10px!important;}
+.uc-cover-intro p{font-size:14px!important;color:#f0eafc!important;line-height:1.48;margin:0!important;padding:0!important;max-width:470px;}
+.uc-feature-heading{display:flex;align-items:center;gap:10px;padding:5px 1px 3px;}
+.uc-feature-dot{flex-shrink:0;width:10px;height:10px;background:#7950c5;border-radius:50%;box-shadow:0 0 0 4px #f1eafd;}
+.uc-feature-heading h2{font-size:clamp(17px,2vw,23px)!important;color:#17171c!important;font-weight:750;line-height:1.2!important;margin:0 0 4px!important;padding:0!important;letter-spacing:-.4px;}
+.uc-feature-heading p{font-size:12px;color:#696373;margin:0!important;line-height:1.4;}
+.st-key-uc_home_cover .st-key-uc_floating_card{box-shadow:0 7px 20px rgba(64,39,104,.09);border-color:#ece7f1!important;}
+@media(max-width:640px){.st-key-uc_home_cover{padding:9px!important;}.uc-cover-intro{padding:19px 17px!important;}.uc-cover-intro h1{font-size:29px!important;}.uc-cover-intro p{font-size:13px!important;}.uc-desktop-break{display:none;}.uc-feature-heading h2{font-size:18px!important;}.uc-feature-heading p{font-size:11px;}}
 </style>
 """
 
@@ -490,11 +504,9 @@ def render_featured(st):
     photo = assets / "Cleaning.jpg"
     if photo.is_file():
         encoded = base64.b64encode(photo.read_bytes()).decode("ascii")
-        st.markdown(f'<style>.st-key-uc_home_cover{{background-image:linear-gradient(105deg,rgba(247,243,255,.99),rgba(247,243,255,.94) 62%,rgba(247,243,255,.84)),url("data:image/jpeg;base64,{encoded}");background-size:cover;background-position:center;border:1px solid #e4daf7;border-radius:24px;padding:20px;}}</style>', unsafe_allow_html=True)
+        st.markdown(f'<style>.uc-cover-intro{{background-image:linear-gradient(90deg,rgba(28,20,48,.98) 0%,rgba(44,28,77,.91) 45%,rgba(44,28,77,.24) 100%),url("data:image/jpeg;base64,{encoded}");background-size:cover;background-position:center 45%;}}</style>', unsafe_allow_html=True)
     with st.container(key="uc_home_cover", border=True):
-        st.markdown(f'<div class="uc-cover-intro"><div class="uc-kicker">HELP ME CHOOSE · AI SERVICE GUIDE</div><h1>Home services, made simple.</h1><p>Find what fits your home. Explore common service needs or ask AI for a more specific recommendation.</p></div>', unsafe_allow_html=True)
-        st.markdown("### Recommended starting points")
-        st.caption("Common service examples selected from our curated catalogue, not a ranking of actual customer bookings. Select Ask AI to check your requirements; no service is required.")
+        st.markdown('<div class="uc-cover-intro"><div class="uc-cover-eyebrow"><span class="uc-cover-sparkle">✦</span> HELP ME CHOOSE</div><h1>Home services,<br>made simple.</h1><p>Find the right service for your needs.<br class="uc-desktop-break"> Compare options with AI before you decide.</p></div>', unsafe_allow_html=True)
         by_name = {o.name: o for o in OFFERS}
         slides = [item for item in FEATURED_SERVICES if item[0] in by_name]
         if slides:
@@ -503,7 +515,10 @@ def render_featured(st):
             st.session_state.setdefault("uc_carousel_last", time.monotonic())
             def reset_carousel_clock():
                 st.session_state["uc_carousel_last"] = time.monotonic()
-            autoplay = st.toggle("Automatically rotate recommendations", value=True, key="uc_carousel_autoplay", on_change=reset_carousel_clock)
+            heading, controls = st.columns([3, 1.4], vertical_alignment="center", gap="small")
+            heading.markdown('<div class="uc-feature-heading"><span class="uc-feature-dot"></span><div><h2>Explore recommended services</h2><p>Common service needs · Ask AI for your own requirements</p></div></div>', unsafe_allow_html=True)
+            with controls:
+                autoplay = st.toggle("Auto-slide", value=True, key="uc_carousel_autoplay", on_change=reset_carousel_clock)
             def move_slide(step):
                 st.session_state["uc_carousel_index"] = (st.session_state["uc_carousel_index"] + step) % len(slides)
                 reset_carousel_clock()
@@ -536,7 +551,7 @@ def render_featured(st):
                 center.markdown(f'<div class="uc-slide-position" aria-label="Service {position+1} of {len(slides)}"><div>{dots}</div><small>{position+1} / {len(slides)}</small></div>', unsafe_allow_html=True)
                 nxt.button("Next →", key="uc_carousel_next", on_click=move_slide, args=(1,), use_container_width=True)
             featured_carousel()
-        st.caption("Listed snapshot prices only. Repair check-ups, parts, quantity and add-ons may change the total. Book and pay yourself only on the official website.")
+        st.caption("Curated examples, not a ranking of customer bookings. Prices are catalogue snapshots; confirm scope, charges and availability on Urban Company.")
 
 
 def toggle_history():
@@ -716,7 +731,7 @@ def render():
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
     st.markdown(f'<div class="uc-top-chips"><span class="uc-chip">Delhi NCR</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
     render_featured(st)
-    st.caption("MVP v2.7 · No bookings or account actions · No obligation to buy")
+    st.caption("MVP v2.8 · No bookings or account actions · No obligation to buy")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
