@@ -782,6 +782,25 @@ def render_previous_bookings(st):
             st.caption("History is temporary, stored in your current session only, and is not sent to Groq. No reminders, automatic bookings or account access.")
 
 
+def nail_request(job):
+    text = re.sub(r"[-_]+", " ", job.casefold())
+    if not has(text, r"\b(?:nails?\s*(?:exten[st]ions?|tips?)|(?:gel|acrylic|fake|artificial|press on)\s+nails?|nails?\s+(?:refills?|removal))\b|नेल एक्सटेंशन"):
+        return None
+    if has(text, r"\b(?:without|no|avoid|don't want|do not want|not)\s+(?:any |a )?(?:gel |acrylic )?nails?\s*exten[st]ions?\b"):
+        return None
+    if has(text, r"\b(?:remove|removing|removal|soak off)\b"):
+        return "Nail extension removal"
+    if has(text, r"\b(?:refill\w*|infill\w*|fill ins?|touch up)\b"):
+        return "Nail extension refill"
+    if has(text, r"\b(?:repair|broken|fix)\b"):
+        return "Nail extension repair"
+    if "acrylic" in text:
+        return "Acrylic nail extensions"
+    if "gel" in text:
+        return "Gel nail extensions"
+    return "Nail extensions"
+
+
 def ai_topics(job, category=None):
     """Grounded intent routing. AI never writes prices or service descriptions."""
     import json
@@ -793,6 +812,11 @@ def ai_topics(job, category=None):
     if MEDICAL_REQUEST.search(job) or account_action(job) or declines_request(job):
         return [], "Safety rule", ""
     job = positive_request(job)
+    nail = nail_request(job)
+    if nail:
+        if category and category != "Salon & spa":
+            return [], "Clarification needed", "Select Salon & spa or All services to check nail services."
+        return [], nail, "Delhi NCR availability, price and duration are unconfirmed. Set your location on Urban Company and search for Nail Studio."
     permitted = allowed_topics(category)
     # Broad cleaning searches should work even without the model.
     phrase = re.sub(r"[\s,!?./-]+", " ", job.casefold()).strip()
@@ -959,7 +983,17 @@ def render():
                 st.markdown(f'<div class="uc-result-banner"><span class="uc-status">{escape(st.session_state.get("uc_result_category") or "ALL SERVICES")} · SERVICE GUIDE</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
             if clarification:
                 st.info(clarification)
-                if route == "Repair availability":
+                if route == nail_request(positive_request(job)):
+                    st.write("**What to ask for**")
+                    feet = has(job.casefold(), r"\b(?:feet|foot|toes?)\b")
+                    hands = has(job.casefold(), r"\b(?:hands?|fingers?)\b")
+                    area = st.radio("Where do you need the service?", ["Hands", "Feet", "Hands and feet"], index=2 if feet and hands else 1 if feet else 0, horizontal=True, key=f"nail_area_{st.session_state.get('service_revision', 0)}")
+                    st.code(f"{route} for {area.lower()} — what is the total price and how long will it take?", language=None, wrap_lines=True)
+                    if route.endswith("extensions"):
+                        st.caption("If you already have extensions, ask whether removal costs extra.")
+                    st.link_button("Check availability on Urban Company", HOME, type="primary", use_container_width=True)
+                    st.caption("A regular manicure does not add nail length. No extension booking is offered in this preview.")
+                elif route == "Repair availability":
                     st.link_button("Check Urban Company", SOURCES["geyser"] if has(job.casefold(), r"\b(?:geyser|water heater)\b") else HOME)
             elif not topics:
                 if (not category or category == "Salon & spa") and unsupported_massage_area(job):
