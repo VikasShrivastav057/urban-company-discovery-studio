@@ -288,21 +288,72 @@ def duration(minutes):
 
 
 def show_offer(st, offer):
+    from html import escape
     with st.container(border=True):
-        st.subheader(offer.name)
-        badges = " · ".join(filter(None, (offer.catalogue, offer.extra)))
-        if badges:
-            st.caption(badges)
+        badges = " · ".join(filter(None, (offer.catalogue, offer.extra))) or "Urban Company public catalogue"
+        st.markdown(f'<div class="uc-offer-tag">{escape(badges)}</div><h3 class="uc-offer-title">{escape(offer.name)}</h3>', unsafe_allow_html=True)
         price_col, time_col = st.columns(2)
-        price_col.markdown(f"**{offer.basis}**")
-        price_col.write(f"₹{offer.charge:,}")
-        time_col.markdown("**Service duration**")
-        time_col.write(duration(offer.minutes))
-        st.markdown("**What’s included**")
+        price_col.markdown(f'<div class="uc-metric"><small>{escape(offer.basis)}</small><strong>₹{offer.charge:,}</strong></div>', unsafe_allow_html=True)
+        time_col.markdown(f'<div class="uc-metric"><small>Service duration</small><strong>{escape(duration(offer.minutes))}</strong></div>', unsafe_allow_html=True)
+        st.markdown("**What's included**")
         st.write(offer.scope)
-        st.markdown("**Check before choosing**")
-        st.write(offer.check)
-        st.link_button("View official listing and slots", SOURCES[offer.source])
+        st.markdown(f'<div class="uc-caveat"><strong>Before choosing</strong><br>{escape(offer.check)}</div>', unsafe_allow_html=True)
+        st.link_button("View official service →", SOURCES[offer.source], use_container_width=True)
+
+
+UC_STYLE = """
+<style>
+[data-testid="stAppViewContainer"] {background:#f7f7f8;color:#17171c;}
+[data-testid="stMainBlockContainer"] {max-width:1160px;padding-top:1.6rem;padding-bottom:3rem;}
+[data-testid="stHeader"] {background:rgba(247,247,248,.94);}
+[data-testid="stMarkdownContainer"] p {line-height:1.55;}
+.uc-header {display:flex;align-items:center;gap:12px;margin:0 0 18px;}
+.uc-wordmark {background:#17171c;color:white;font-size:23px;font-weight:800;border-radius:9px;padding:10px 13px;letter-spacing:-1px;}
+.uc-brand {font-size:22px;font-weight:750;letter-spacing:-.65px;color:#17171c;}
+.uc-subbrand {font-size:12px;color:#62626c;margin-top:2px;}
+.uc-hero {background:linear-gradient(125deg,#f0ebff 0%,#faf8ff 68%,#eae2ff 100%);border:1px solid #e6ddfb;border-radius:22px;padding:32px 34px;margin-bottom:14px;}
+.uc-kicker {font-size:12px;text-transform:uppercase;letter-spacing:1.7px;color:#6038ac;font-weight:800;margin-bottom:12px;}
+.uc-hero h1 {font-size:clamp(31px,4vw,48px);line-height:1.1;letter-spacing:-1.7px;margin:0 0 12px;color:#17171c;}
+.uc-hero p {font-size:16px;line-height:1.55;color:#4c4658;max-width:690px;margin:0 0 16px;}
+.uc-chip {display:inline-block;font-size:12px;font-weight:650;color:#4d3484;background:#fff;border:1px solid #e0d7f3;border-radius:24px;padding:7px 12px;margin:3px 4px 0 0;}
+[data-testid="stForm"], [data-testid="stVerticalBlockBorderWrapper"] {border-radius:16px!important;background:#fff;}
+[data-testid="stTextArea"] textarea {background:#fafafa!important;border-radius:12px!important;color:#17171c!important;}
+[data-testid="stFormSubmitButton"] button, [data-testid="stButton"] button, [data-testid="stLinkButton"] a {border-radius:10px!important;font-weight:650!important;min-height:44px;}
+[data-testid="stFormSubmitButton"] button {background:#663ab6!important;border:1px solid #663ab6!important;color:white!important;}
+[data-testid="stButton"] button:hover,[data-testid="stLinkButton"] a:hover {border-color:#663ab6!important;color:#663ab6!important;}
+.uc-offer-tag {font-size:12px;font-weight:650;color:#5a368f;margin-bottom:5px;}
+.uc-offer-title {font-size:22px!important;line-height:1.25!important;letter-spacing:-.4px;margin:0 0 12px!important;}
+.uc-metric {background:#f7f5fb;border-radius:12px;padding:13px 14px;min-height:79px;}
+.uc-metric small {display:block;color:#625a70;font-size:12px;margin-bottom:3px;}
+.uc-metric strong {display:block;font-size:20px;color:#17171c;line-height:1.3;}
+.uc-caveat {font-size:14px;line-height:1.5;color:#594b28;background:#fff8e7;border-radius:10px;padding:13px;margin-bottom:12px;}
+.uc-section {font-size:23px;font-weight:750;letter-spacing:-.5px;margin:22px 0 8px;color:#17171c;}
+.uc-footer {border-top:1px solid #e4e4e7;padding-top:16px;margin-top:24px;color:#676770;font-size:12px;line-height:1.6;}
+[data-testid="stImage"] img {border-radius:12px;object-fit:cover;}
+@media(max-width:640px){[data-testid="stMainBlockContainer"]{padding-left:1rem;padding-right:1rem;padding-top:1rem;}.uc-hero{padding:22px 19px;border-radius:16px;}.uc-brand{font-size:18px;}.uc-hero h1{font-size:33px;}.uc-metric strong{font-size:17px;}.uc-hero p{font-size:14px;}}
+</style>
+"""
+
+
+CATEGORY_CARDS = (
+    ("Salon & spa", "Salon.jpg", "I need a relaxation massage"),
+    ("AC & repair", "AC.jpg", "My AC is not cooling"),
+    ("Home cleaning", "Cleaning.jpg", "I need bathroom cleaning"),
+    ("Appliances", "Appliance_repair.jpg", "My washing machine is not working"),
+    ("Plumbing & electrical", "Plumbing_electrical.jpg", "My tap is leaking"),
+    ("Pest control", "Pest_control.jpg", "I need cockroach treatment"),
+)
+
+
+def set_example(text):
+    import streamlit as st
+    st.session_state["service_input"] = text
+
+
+def start_over():
+    import streamlit as st
+    for key in ("service_job", "service_route", "service_input"):
+        st.session_state.pop(key, None)
 
 
 def ai_topics(job):
@@ -394,18 +445,33 @@ def ai_topics(job):
 def render():
     import streamlit as st
 
-    st.title("Help Me Choose")
-    st.markdown("**Find the Urban Company service that fits your job.**")
-    st.caption(f"Independent NextLeap prototype · Delhi NCR public catalogue · MVP v1.7 · {len(OFFERS)} documented options across {len(TOPICS)} job types")
-    st.write("Describe the job you need. Compare covered services by listed charge, duration and scope. For uncovered jobs we offer a public catalogue link, not an invented recommendation.")
-    st.caption("If AI routing is available, your description is sent to Groq. Do not include personal details.")
-    with st.form("service_request"):
+    from pathlib import Path
+    st.markdown(UC_STYLE, unsafe_allow_html=True)
+    st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="uc-hero"><div class="uc-kicker">Help Me Choose · AI service guide</div><h1>Home services, made simple.</h1><p>Tell us what you need. Find the right service, compare what is included, and check the charges and duration before deciding.</p><span class="uc-chip">Delhi NCR catalogue</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
+    st.caption("MVP v1.8 · No bookings or account actions · No obligation to buy")
+    with st.form("service_request", border=True):
+        st.markdown("### What can we help you with?")
         query = st.text_area(
-            "What service do you need?", max_chars=500,
-            placeholder="Try: upper-back massage, facial, leather sofa cleaning, RO repair, tap leak or AC installation.",
-            help="Leave out names, addresses and phone numbers.",
+            "Describe your requirement", max_chars=500, key="service_input",
+            placeholder="e.g. I need a back massage, my AC is not cooling, or clean two bathrooms.",
+            help="If AI routing is available, your description is sent to Groq. Leave out names, addresses and phone numbers.",
         )
-        submitted = st.form_submit_button("Find services", type="primary")
+        submitted = st.form_submit_button("Find my service →", type="primary", use_container_width=True)
+    st.caption("Catalogue snapshot, not live quotes. Verify details on the official listing.")
+    with st.expander("Explore service categories", expanded=not bool(st.session_state.get("service_job")) and not submitted):
+        st.caption("Choose an example to fill the search box, then select Find my service.")
+        assets = Path(__file__).resolve().parent / "assets"
+        for start in range(0, len(CATEGORY_CARDS), 3):
+            cols = st.columns(3)
+            for col, (label, filename, example) in zip(cols, CATEGORY_CARDS[start:start+3]):
+                with col:
+                    image_path = assets / filename
+                    if image_path.is_file():
+                        st.image(str(image_path), use_container_width=True)
+                    st.button(label, key=f"category_{filename}", on_click=set_example, args=(example,), use_container_width=True)
+    if st.session_state.get("service_job"):
+        st.button("Clear search / start again", on_click=start_over)
 
     if submitted:
         st.session_state["service_job"] = query.strip()
@@ -459,7 +525,8 @@ def render():
                 topic = topics[0]
                 if len(topics) > 1:
                     topic = st.selectbox("Which job should we focus on?", topics, key=f"service_topic_{revision}")
-                st.markdown(f"**Matching services · {topic}**")
+                st.markdown("### Your matching services")
+                st.caption(topic + " · Review the options below; choose only what you need.")
                 if topic == "Back massage":
                     st.info("Back-focused wellness option. Confirm upper/lower-back scope on the official listing; this is not medical treatment.")
                 order = st.selectbox("Sort results", SORT_OPTIONS, key="service_sort")
@@ -486,7 +553,10 @@ def render():
             for offer in offers_for(topic):
                 show_offer(st, offer)
             st.caption("Catalogue snapshot. Check the official listing for current charges and slots.")
-    st.link_button("Back to Discovery Studio", "https://urban-company-discovery-studio.streamlit.app/")
+    st.markdown('<div class="uc-footer">Independent educational prototype inspired by Urban Company. Prices, inclusions and appointment availability are subject to confirmation. No payment, booking or customer account access is provided.</div>', unsafe_allow_html=True)
+    left, right = st.columns(2)
+    left.link_button("← Back to Discovery Studio", "https://urban-company-discovery-studio.streamlit.app/", use_container_width=True)
+    right.link_button("Official Urban Company website ↗", HOME, use_container_width=True)
 
 
 if __name__ == "__main__":
