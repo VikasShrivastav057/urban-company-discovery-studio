@@ -1,0 +1,26 @@
+Test input,Expected helper outcome,v2.9 observed,v2.9 result,v2.9.1 observed,v2.9.1 result
+I need a shoulder massage,Shoulder massage,Shoulder massage,PASS,Shoulder massage,PASS
+upperback massage,Back massage,Back massage,PASS,Back massage,PASS
+upper-back massage,Back massage,Back massage,PASS,Back massage,PASS
+biceps massage,no exact area,no exact area,PASS,no exact area,PASS
+triceps massage,no exact area,no exact area,PASS,no exact area,PASS
+foot massage,Foot massage,Foot massage,PASS,Foot massage,PASS
+head massage,Head massage,Head massage,PASS,Head massage,PASS
+sports recovery massage,Sports massage,Sports massage,PASS,Sports massage,PASS
+relaxation massage,Relaxation massage,Relaxation massage,PASS,Relaxation massage,PASS
+deep tissue massage,Deep tissue massage,Deep tissue massage,PASS,Deep tissue massage,PASS
+upperback pain,medical,medical,PASS,medical,PASS
+biceps pain massage,medical,medical,PASS,medical,PASS
+massage after injury,medical,medical,PASS,medical,PASS
+I do not want a haircut,decline,decline,PASS,decline,PASS
+I don’t need any service,decline,decline,PASS,decline,PASS
+I want to cancel my booking,account,account,PASS,account,PASS
+Book a haircut,account,account,PASS,account,PASS
+I need pest control,clarify pest,clarify pest,PASS,clarify pest,PASS
+pest control for ants,other,other,PASS,other,PASS
+I need a haircut not a beard trim,other,other,PASS,other,PASS
+I need a back massage but not a full body massage,Back massage,Back massage,PASS,Back massage,PASS
+I need a prenatal massage,other,other,PASS,other,PASS
+I need massage for pain in my upper-back,medical,Back massage,FAIL,medical,PASS
+Book haircut,account,other,FAIL,account,PASS
+I need an arm massage,no exact area,no exact area,PASS,no exact area,PASS
