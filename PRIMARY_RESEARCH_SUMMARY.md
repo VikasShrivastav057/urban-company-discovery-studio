@@ -62,5 +62,13 @@ C5: Yes, fresh salon appointment. C6: Yes, fresh haircut appointment. Together w
 ## Opportunity
 When an eligible returning customer has another genuine home-service need, guided matching may reduce selection friction relative to manual navigation or calling a local provider. This is a hypothesis, not a validated causal driver or measured lift. Do not recommend work that is not needed.
 
-## MVP user testing
-Three real-task target-user tests are required and remain unverified. Technical QA is separate. For each consenting eligible participant, record anonymous code, last completed service month/category, lifetime bookings, repeat outcome, actual task, decision time, suitability or abstention, unnecessary suggestions, feedback, and iteration. Do not record names, addresses, phone numbers, invoices or booking screenshots.
+## MVP user testing — researcher-reported sessions
+| Participant | Task | Outcome | Decision time | Ease / price and duration | Unnecessary recommendations | Feedback |
+|---|---|---|---|---|---|---|
+| C6 | Haircut | Suitable haircut with price | Few seconds, not timed | Easy; clear price and duration | None reported | More service detail; would reuse |
+| C7 | Washing machine repair | Failed to find suitable option | Not completed | Easy interface, no solution; price/duration unknown | Unknown | Improve AI answers; may reuse after fix |
+| C8 | Home cleaning | Suitable furnished/unfurnished options | Few seconds, not timed | Easy; clear price and duration | None reported | More detail desirable; would reuse but price feels high |
+
+Two of three reported successful selection; all three reported easy interface use. No timed baseline or measured retention lift. C8 did not have a further need within the original 90-day window; strict target fit is not established. Whether all tasks were genuine current needs is not explicitly confirmed. These are researcher-reported sessions, not independently observed tests.
+
+Iteration backlog: P0 reproduce and fix washing-machine repair routing/catalogue failure using verified official service details, then retest. P1 improve verified inclusions/exclusions and service descriptions, especially haircut and cleaning. No pricing changes. Implementation and human retest pending; confirm third strictly eligible target-user test if needed.
