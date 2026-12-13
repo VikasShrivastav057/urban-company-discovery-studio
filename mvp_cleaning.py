@@ -701,7 +701,7 @@ def render_home_hero(st):
     if photo.is_file():
         encoded = base64.b64encode(photo.read_bytes()).decode("ascii")
         image_html = f'<img class="uc-hero-photo" src="data:image/jpeg;base64,{encoded}" alt="Illustration of a home cleaning professional">'
-    st.markdown(f'<section class="uc-main-hero"><div class="uc-main-hero-copy"><span class="uc-ai-pill"><span aria-hidden="true">✦</span> DEMO MVP · AI SERVICE GUIDE</span><h1>Help Me Choose</h1><p>Have another home-service need? Find a suitable option or repeat a past service, without the guesswork.</p><div class="uc-hero-benefits"><span>Understand your needs</span><span>Compare prices &amp; scope</span><span>Choose with confidence</span></div><a class="uc-hero-action" href="#uc-ai-assistant">Find my service <span aria-hidden="true">↓</span></a></div><div class="uc-main-hero-art">{image_html}<span class="uc-art-label">YOUR HOME. YOUR CHOICE.</span></div></section>', unsafe_allow_html=True)
+    st.markdown(f'<section class="uc-main-hero"><div class="uc-main-hero-copy"><span class="uc-ai-pill"><span aria-hidden="true">✦</span> DEMO MVP · AI SERVICE GUIDE</span><h1>Help Me Choose</h1><p>Have another home-service need? Find a suitable option or repeat a past service, without the guesswork.</p><div class="uc-hero-benefits"><span>Understand your needs</span><span>Compare prices &amp; scope</span><span>Choose with confidence</span></div><a class="uc-hero-action" href="#uc-find-service">Find my service <span aria-hidden="true">↓</span></a></div><div class="uc-main-hero-art">{image_html}<span class="uc-art-label">YOUR HOME. YOUR CHOICE.</span></div></section>', unsafe_allow_html=True)
 
 
 def render_featured(st):
@@ -1245,13 +1245,12 @@ def render():
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.9 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.10 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
         if render_demo_checkout(st):
             return
     render_home_hero(st)
-    render_service_chat(st, city)
-    st.caption("MVP v2.9.9 · Simulated checkout only · No real booking or payment")
+    st.caption("MVP v2.9.10 · Simulated checkout only · No real booking or payment")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
@@ -1267,6 +1266,8 @@ def render():
             help="Your requirement is sent to Groq when AI routing is available. Do not enter names, addresses, phone numbers or other personal details.",
         )
         submitted = st.form_submit_button("Get AI recommendations →", type="primary", use_container_width=True)
+
+    render_service_chat(st, city)
 
     featured_requested = st.session_state.pop("uc_featured_pending", False)
     if submitted or featured_requested:
