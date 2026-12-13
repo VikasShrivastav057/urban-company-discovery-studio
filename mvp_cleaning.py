@@ -701,7 +701,7 @@ def render_home_hero(st):
     if photo.is_file():
         encoded = base64.b64encode(photo.read_bytes()).decode("ascii")
         image_html = f'<img class="uc-hero-photo" src="data:image/jpeg;base64,{encoded}" alt="Illustration of a home cleaning professional">'
-    st.markdown(f'<section class="uc-main-hero"><div class="uc-main-hero-copy"><span class="uc-ai-pill"><span aria-hidden="true">✦</span> DEMO MVP · AI SERVICE GUIDE</span><h1>Help Me Choose</h1><p>Have another home-service need? Find a suitable option or repeat a past service, without the guesswork.</p><div class="uc-hero-benefits"><span>Understand your needs</span><span>Compare prices &amp; scope</span><span>Choose with confidence</span></div><a class="uc-hero-action" href="#uc-find-service">Find my service <span aria-hidden="true">↓</span></a></div><div class="uc-main-hero-art">{image_html}<span class="uc-art-label">YOUR HOME. YOUR CHOICE.</span></div></section>', unsafe_allow_html=True)
+    st.markdown(f'<section class="uc-main-hero"><div class="uc-main-hero-copy"><span class="uc-ai-pill"><span aria-hidden="true">✦</span> DEMO MVP · AI SERVICE GUIDE</span><h1>Help Me Choose</h1><p>Have another home-service need? Find a suitable option or repeat a past service, without the guesswork.</p><div class="uc-hero-benefits"><span>Understand your needs</span><span>Compare prices &amp; scope</span><span>Choose with confidence</span></div><a class="uc-hero-action" href="#uc-ai-assistant">Find my service <span aria-hidden="true">↓</span></a></div><div class="uc-main-hero-art">{image_html}<span class="uc-art-label">YOUR HOME. YOUR CHOICE.</span></div></section>', unsafe_allow_html=True)
 
 
 def render_featured(st):
@@ -1154,15 +1154,24 @@ def render_service_chat(st, city):
     from india_directory import ROOT
     key = "uc_chat_history_" + city
     ctx_key = "uc_chat_context_" + city
+    st.markdown('<div id="uc-ai-assistant" aria-hidden="true"></div>', unsafe_allow_html=True)
     with st.expander("💬 Ask UC Service Assistant", expanded=st.session_state.get("uc_chat_open_" + city, True)):
         st.caption("Describe your problem in your own words, then ask follow-up questions about price, duration, inclusions or the options shown. Independent demo · No account access.")
         history = st.session_state.setdefault(key, [])
         if st.button("Clear chat", key="uc_chat_clear_" + city):
             history.clear()
             st.session_state.pop(ctx_key, None)
+        quick_request = None
+        if not history:
+            st.caption("Try a common request")
+            for column, example in zip(st.columns(3), ("Shoulder massage", "Clean two bathrooms", "My AC is not cooling")):
+                if column.button(example, key="uc_chat_quick_" + city + "_" + example, use_container_width=True):
+                    quick_request = example
         with st.form("uc_chat_form_" + city, clear_on_submit=True):
             message = st.text_input("Ask a question", placeholder="e.g. My AC is not cooling, or compare the options", max_chars=500)
             send = st.form_submit_button("Send", type="primary", use_container_width=True)
+        if quick_request:
+            message, send = quick_request, True
         if send and message.strip():
             st.session_state["uc_chat_open_" + city] = True
             with st.spinner("Checking public catalogue details…"):
@@ -1236,13 +1245,13 @@ def render():
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.8 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.9 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
         if render_demo_checkout(st):
             return
     render_home_hero(st)
     render_service_chat(st, city)
-    st.caption("MVP v2.9.8 · Simulated checkout only · No real booking or payment")
+    st.caption("MVP v2.9.9 · Simulated checkout only · No real booking or payment")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
@@ -1446,11 +1455,6 @@ def render():
     st.markdown('<div class="uc-steps"><span><b>01</b> Describe your need</span><span><b>02</b> Compare suitable options</span><span><b>03</b> Choose on Urban Company</span></div>', unsafe_allow_html=True)
     if st.session_state.get("service_job"):
         st.button("Clear search / start again", on_click=start_over)
-    elif not submitted and not category:
-        st.markdown("**Try a common request**")
-        quick = st.columns(3)
-        for col, example in zip(quick, ("Shoulder massage", "Clean two bathrooms", "My AC is not cooling")):
-            col.button(example, key=f"quick_{example}", on_click=set_example, args=(example,), use_container_width=True)
 
     st.markdown("### Your comparison shortlist")
     st.caption("Save up to three options with + Compare. Nothing is booked or added to a cart.")
