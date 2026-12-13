@@ -388,6 +388,24 @@ UC_STYLE = """
 .uc-feature-heading p{font-size:12px;color:#696373;margin:0!important;line-height:1.4;}
 .st-key-uc_home_cover .st-key-uc_floating_card{box-shadow:0 7px 20px rgba(64,39,104,.09);border-color:#ece7f1!important;}
 @media(max-width:640px){.st-key-uc_home_cover{padding:9px!important;}.uc-cover-intro{padding:19px 17px!important;}.uc-cover-intro h1{font-size:29px!important;}.uc-cover-intro p{font-size:13px!important;}.uc-desktop-break{display:none;}.uc-feature-heading h2{font-size:18px!important;}.uc-feature-heading p{font-size:11px;}}
+
+/* Primary AI guide banner above the featured recommendations. */
+.uc-main-hero{display:grid;grid-template-columns:1.18fr 1fr;min-height:250px;background:#26173f;border-radius:22px;overflow:hidden;isolation:isolate;box-shadow:0 10px 28px rgba(39,24,65,.13);}
+.uc-main-hero-copy{padding:28px 26px 30px 30px;position:relative;z-index:1;background:linear-gradient(125deg,#25153f,#51308a);}
+.uc-ai-pill{display:inline-flex;align-items:center;gap:7px;font-size:10px;font-weight:750;letter-spacing:1.45px;padding:6px 11px;color:#f8f3ff;border-radius:24px;border:1px solid #ffffff38;background:#ffffff14;}
+.uc-ai-pill span{color:#e2ccff;font-size:15px;}
+.uc-main-hero h1{font-size:clamp(35px,4.8vw,53px)!important;line-height:1.08!important;font-weight:800!important;letter-spacing:-1.7px;color:white!important;padding:0!important;margin:13px 0 9px!important;}
+.uc-main-hero p{font-size:16px!important;line-height:1.5;color:#eee7fc!important;padding:0!important;margin:0 0 13px!important;}
+.uc-hero-benefits{display:flex;gap:5px 13px;flex-wrap:wrap;margin:0 0 19px;color:#e7dafa;font-size:11px;line-height:1.5;}
+.uc-hero-benefits span::before{content:"✓";color:#ccb5f5;font-weight:800;margin-right:5px;}
+.uc-hero-action{display:inline-flex;align-items:center;gap:19px;padding:11px 17px;background:#fff;color:#3e2267!important;text-decoration:none!important;font-size:14px;font-weight:750;border-radius:10px;}
+.uc-hero-action:hover{background:#f1e8ff;color:#25153f!important;}
+.uc-main-hero-art{position:relative;min-height:220px;background:#4e3671;overflow:hidden;}
+.uc-hero-photo{position:absolute;width:100%;height:100%;object-fit:cover;object-position:center;}
+.uc-main-hero-art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#26173f22,transparent 45%),linear-gradient(0deg,#160d2e66,transparent 40%);pointer-events:none;}
+.uc-art-label{position:absolute;z-index:1;right:15px;bottom:14px;color:#fff;background:#211438b8;font-size:9px;letter-spacing:1.2px;font-weight:750;padding:8px 10px;border-radius:8px;}
+#uc-find-service{scroll-margin-top:65px;}
+@media(max-width:640px){.uc-main-hero{grid-template-columns:1fr;border-radius:16px;}.uc-main-hero-copy{padding:23px 19px;}.uc-main-hero h1{font-size:36px!important;}.uc-main-hero p{font-size:14px!important;}.uc-main-hero-art{min-height:145px;}.uc-art-label{font-size:8px;}}
 </style>
 """
 
@@ -496,17 +514,22 @@ def choose_featured(category, request):
     st.session_state["uc_featured_pending"] = True
 
 
+def render_home_hero(st):
+    from pathlib import Path
+    import base64
+    photo = Path(__file__).resolve().parent / "assets" / "Cleaning.jpg"
+    image_html = ""
+    if photo.is_file():
+        encoded = base64.b64encode(photo.read_bytes()).decode("ascii")
+        image_html = f'<img class="uc-hero-photo" src="data:image/jpeg;base64,{encoded}" alt="Illustration of a home cleaning professional">'
+    st.markdown(f'<section class="uc-main-hero"><div class="uc-main-hero-copy"><span class="uc-ai-pill"><span aria-hidden="true">✦</span> YOUR AI SERVICE GUIDE</span><h1>Help Me Choose</h1><p>Find the right home service, without the guesswork.</p><div class="uc-hero-benefits"><span>Understand your needs</span><span>Compare prices &amp; scope</span><span>Choose with confidence</span></div><a class="uc-hero-action" href="#uc-find-service">Find my service <span aria-hidden="true">↓</span></a></div><div class="uc-main-hero-art">{image_html}<span class="uc-art-label">YOUR HOME. YOUR CHOICE.</span></div></section>', unsafe_allow_html=True)
+
+
 def render_featured(st):
     from pathlib import Path
     from html import escape
-    import base64
     assets = Path(__file__).resolve().parent / "assets"
-    photo = assets / "Cleaning.jpg"
-    if photo.is_file():
-        encoded = base64.b64encode(photo.read_bytes()).decode("ascii")
-        st.markdown(f'<style>.uc-cover-intro{{background-image:linear-gradient(90deg,rgba(28,20,48,.98) 0%,rgba(44,28,77,.91) 45%,rgba(44,28,77,.24) 100%),url("data:image/jpeg;base64,{encoded}");background-size:cover;background-position:center 45%;}}</style>', unsafe_allow_html=True)
     with st.container(key="uc_home_cover", border=True):
-        st.markdown('<div class="uc-cover-intro"><div class="uc-cover-eyebrow"><span class="uc-cover-sparkle">✦</span> HELP ME CHOOSE</div><h1>Home services,<br>made simple.</h1><p>Find the right service for your needs.<br class="uc-desktop-break"> Compare options with AI before you decide.</p></div>', unsafe_allow_html=True)
         by_name = {o.name: o for o in OFFERS}
         slides = [item for item in FEATURED_SERVICES if item[0] in by_name]
         if slides:
@@ -730,8 +753,9 @@ def render():
     st.markdown(UC_STYLE, unsafe_allow_html=True)
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
     st.markdown(f'<div class="uc-top-chips"><span class="uc-chip">Delhi NCR</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
+    render_home_hero(st)
     render_featured(st)
-    st.caption("MVP v2.8 · No bookings or account actions · No obligation to buy")
+    st.caption("MVP v2.9 · No bookings or account actions · No obligation to buy")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
@@ -752,6 +776,7 @@ def render():
         st.markdown(f'<div class="uc-category-selected"><span class="uc-status">SELECTED CATEGORY</span><h3>{escape(category)}</h3><p>{escape(CATEGORY_QUESTIONS[category])}</p></div>', unsafe_allow_html=True)
         st.button("← All services / change category", key="clear_category_v21", on_click=set_category, args=(None,))
     placeholder = next((hint for label, _, hint in CATEGORY_CARDS if label == category), "e.g. I need a back massage, my AC is not cooling, or clean two bathrooms.")
+    st.markdown('<div id="uc-find-service" aria-hidden="true"></div>', unsafe_allow_html=True)
     with st.form("service_request", border=True):
         st.markdown("### " + ("Tell us what you need in " + category if category else "What can we help you with?"))
         query = st.text_area(
