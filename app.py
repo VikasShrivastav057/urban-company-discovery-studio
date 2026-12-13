@@ -71,7 +71,7 @@ SEARCH_ALIASES = {
 }
 SEARCH_STOP = set('what about does with from that this customers customer reviews review are the main issues issue problems problem how why which is for and tell me can you have has any give show find urban company uc unrelated question questions please regarding'.split())
 ISSUE_WORDS = set('issue issues problem problems complaint complaints pain pains challenges difficulties frustrations'.split())
-SUMMARY_WORDS = set('major top biggest most frequent common recurring primary main overall across all dataset classified analysed reported faced facing experience experiences experiencing frequently summarize summarise summary recurring key points point of our users user these do encounter encountered in by based on an list rank five three feedback'.split())
+SUMMARY_WORDS = set('major top biggest most frequent common recurring primary main overall across all dataset classified analysed reported faced facing experience experiences experiencing frequently summarize summarise summary recurring key points point of our users user these do encounter encountered in by based on an list rank five three feedback face faces faceing suffer suffered struggle struggles struggling generally typical typically number numbers count counts percentage percentages percentages distribution breakdown share shares frequent frequency prevalent leading biggest greatest significant important widespread reported report reports experience experiencing experienced experiencing consumers consumer people clients client indian india app platform service services have had with when using using use using us their they them most often commonly about among between all data total entire full overall categories across category analysis insights insight trend trends recurring themes theme negative negatives commonest many some ten two one 10 5 3 20 1500 1 2 4 6 7 8 9 100 percent how much explain identify compare quantify'.split())
 
 def asks_for_issue_summary(question):
     words = set(re.findall(r'[a-z0-9]+', question.lower()))
@@ -784,12 +784,15 @@ with body:
         st.caption(f'Showing {len(view):,} of {len(df):,} original reviews. AI filters require a saved classification.')
         st.dataframe(view[[c for c in ['Review_ID','Review_Text','Rating','Review_Date','pain','secondary','stage','retention','category','repeat','evidence','Source_URL'] if c in view]],hide_index=True)
     elif page=='Research assistant':
-        st.caption('Answers use retrieved evidence and computed counts, not live booking data.')
+        st.caption('Broad issue questions use all classified records. Specific questions retrieve matching evidence. Neither measures actual repeat bookings.')
         q=st.text_input('Research question',placeholder='What evidence supports Help Me Choose?');
         st.caption('Assistant model: openai/gpt-oss-120b')
         if st.button('Ask'):
             if not q.strip(): st.info('Enter a research question.'); st.stop()
             if merged.empty: st.warning('Analyse reviews first.'); st.stop()
+            if re.search(r'90[\s-]*day', q, re.I) and re.search(r'repeat|return|retention|second', q, re.I):
+                st.info('The actual 90-day repeat completion rate cannot be calculated from reviews. Use a fully observed monthly anchor cohort, linked later eligible completed bookings and the exclusions in the KPI definition. Review evidence is a hypothesis, not the cohort metric.')
+                st.stop()
             if asks_for_issue_summary(q):
                 counts = pain_counts(merged, [pain for pain in PAINS if pain != 'None'])
                 counts = counts.loc[counts.Reviews.gt(0), ['Problem','Reviews','Share (%)']]
@@ -801,8 +804,9 @@ with body:
                     top = counts.iloc[0]
                     st.write(f"{top['Problem']} leads with {int(top['Reviews']):,} reviews ({top['Share (%)']:.1f}%).")
                     st.dataframe(counts,hide_index=True)
+                    st.caption('Themes overlap. Counts describe the classified sample, not all Urban Company customers or causes of non-return.')
                     examples = merged.loc[merged.apply(lambda row: top['Problem'] in [row.pain]+row.secondary,axis=1)]
-                    st.caption('Example reviews for the leading issue')
+                    st.caption('Example reviews for the leading issue (illustrative, not the count denominator)')
                     st.dataframe(examples[['Review_ID','Review_Text','pain','category']].head(5),hide_index=True)
                 st.stop()
             ranked=retrieve_evidence(merged,q)
@@ -850,8 +854,8 @@ with body:
         if offline:
             log+=f'\nCodex review analysis. {df.Review_Text.nunique()} distinct texts. Identical comments share classifications. Code derives some fields including stage and severity. Optional evidence is selectively coded. A reported repeat may include cancelled bookings. Coverage does not measure accuracy.\n'
         log += f'\nDistinct exact review texts: {df.Review_Text.nunique()}\nExplicit InstaHelp mentions: {int(instahelp_mask(df).sum())}\nSource URLs: '+', '.join(df['Source_URL'].dropna().astype(str).unique()) if 'Source_URL' in df else ''
-        log += '\nSupplementary evidence: five paraphrased accounts from three public pages, source text checked 11 Dec 2026 (separate qualitative evidence; not part of AI count).\nWorkflow: import permitted feedback, deduplicate IDs, classify text, compare labels and categories, inspect original evidence, compare hypotheses and validate with users.\nBias mitigation: compare distinct and full texts, retain unknowns, target silent non-returners and customers with no new need in interviews.\nHuman validation is incomplete unless all 20 independent labels are compared; two or three genuine corrections with reasons must be documented.\n'
+        log += '\nSupplementary evidence: five paraphrased accounts from three public pages, source text checked 11 Dec 2026 (separate qualitative evidence; not part of AI count).\nWorkflow: import permitted feedback, deduplicate IDs, classify text, compare labels and categories, inspect original evidence, compare hypotheses and validate with users.\nBias mitigation: compare distinct and full texts, retain unknowns, target silent non-returners and customers with no new need in interviews.\nThis export describes the current browser session only. The public project Evidence Log records the original 16/19 blind comparisons, corrected 20/20 agreement (not blind), and three approved corrections with reasons.\n'
         for case in PUBLIC_CASES:
             log += f'{case[0]} | {case[1]} | {case[-1]}\n'
-        st.link_button('Open public AI Evidence Log (human validation pending)','https://github.com/VikasShrivastav057/urban-company-discovery-studio/blob/main/AI_EVIDENCE_LOG.md')
+        st.link_button('Open project AI Evidence Log (final human validation and QA)','https://github.com/VikasShrivastav057/urban-company-discovery-studio/blob/main/AI_EVIDENCE_LOG.md')
         st.text(log); st.download_button('Export log',log,'evidence_log.md')
