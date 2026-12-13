@@ -369,6 +369,7 @@ UC_STYLE = """
 .uc-steps{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;background:white;border:1px solid #e6e5eb;padding:15px 18px;border-radius:14px;font-size:13px;color:#403b4b;margin:8px 0 18px;}.uc-steps b{color:#663ab6;background:#f0eafd;border-radius:7px;padding:5px 8px;margin-right:5px;}.uc-result-banner{border-left:4px solid #663ab6;border-radius:0 12px 12px 0;background:#f0ebfc;padding:16px 20px;margin-top:14px;}.uc-result-banner h3{color:#201936;font-size:21px;overflow-wrap:anywhere;margin:5px 0;}.uc-result-banner p{font-size:13px;color:#54496c;margin:0;}.uc-status{font-weight:750;font-size:11px;letter-spacing:1.4px;color:#6038ac;}.uc-compare{background:white;border:1px solid #e3deeb;padding:17px;border-radius:14px;font-size:14px;overflow-wrap:anywhere;}.uc-compare h4{font-size:18px;line-height:1.3;color:#17171c;}.uc-compare p{color:#504b5b;line-height:1.5;}.uc-compare-price{font-weight:800;font-size:26px;color:#17171c;}.uc-compare small{color:#625a70;}.uc-compare hr{border:0;border-top:1px solid #e6e2eb;}.uc-compare b{color:#292136;}.uc-metric{overflow-wrap:anywhere;}.uc-offer-title{overflow-wrap:anywhere;}
 .uc-history-tag{font-size:11px;font-weight:750;color:#5a368f;letter-spacing:1px;margin-bottom:7px;}.uc-history-date{font-size:14px;color:#625a70;margin-bottom:8px;}.uc-official-link{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid #ddd7e8;border-radius:10px;padding:9px 10px;text-decoration:none!important;color:#513195!important;font-size:14px;font-weight:650;text-align:center;background:white;}.uc-official-link:hover{border-color:#663ab6;background:#f7f2ff;}
 .uc-category-selected{background:#f4effd;border:1px solid #e4d9f8;border-radius:14px;padding:16px 20px;margin:8px 0;}.uc-category-selected h3{font-size:22px;margin:5px 0;color:#201936;}.uc-category-selected p{font-size:14px;color:#54496c;line-height:1.55;margin:0;}
+.uc-cover-intro{padding:12px 8px 14px;}.uc-cover-intro h1{font-size:clamp(30px,4vw,46px);line-height:1.12;letter-spacing:-1.6px;margin:0 0 12px;color:#17171c;}.uc-cover-intro p{font-size:16px;color:#4c4658;max-width:700px;line-height:1.55;}.uc-feature-cat{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#6038ac;font-weight:750;}.uc-feature-name{font-size:17px;color:#17171c;font-weight:750;line-height:1.3;overflow-wrap:anywhere;margin:5px 0;min-height:45px;}.uc-feature-price{font-size:12px;color:#625a70;margin:8px 0 3px;}.uc-feature-price strong{font-size:23px;color:#17171c;}.uc-feature-duration{font-size:13px;color:#54496c;}.uc-book-link{background:#17171c!important;color:white!important;border-color:#17171c!important;}.uc-book-link:hover{background:#39343f!important;color:white!important;}.st-key-uc_home_cover [data-testid="stImage"] img{aspect-ratio:2/1;object-fit:cover;}@media(max-width:640px){.st-key-uc_home_cover{padding:9px!important;}.uc-cover-intro{padding:10px 3px;}.uc-feature-name{min-height:0;}}
 </style>
 """
 
@@ -411,7 +412,7 @@ def allowed_topics(category=None):
 def set_category(category=None):
     import streamlit as st
     st.session_state["uc_selected_category"] = category
-    for key in ("service_job", "service_route", "service_input", "uc_result_category"):
+    for key in ("service_job", "service_route", "service_input", "uc_result_category", "uc_featured_pending"):
         st.session_state.pop(key, None)
 
 
@@ -450,9 +451,70 @@ def customize_prior_booking(index):
     st.session_state.pop("uc_view_prior", None)
 
 
+# Editorial shortcuts, not measured booking popularity or personalized AI output.
+FEATURED_SERVICES = (
+    ("Foam-jet AC service", "AC & repair", "AC.jpg", "I need routine AC foam-jet cleaning"),
+    ("Intense bathroom cleaning", "Home cleaning", "Cleaning.jpg", "I need deep bathroom cleaning"),
+    ("Haircut for men", "Salon & spa", "Salon.jpg", "I need a haircut for men"),
+    ("Washing machine check-up", "Appliances", "Appliance_repair.jpg", "My washing machine is not working"),
+    ("Wash basin leakage repair", "Plumbing & electrical", "Plumbing_electrical.jpg", "My wash basin is leaking"),
+    ("Kitchen/Bathroom pest control (excludes utensil removal)", "Pest control", "Pest_control.jpg", "I need cockroach treatment in my kitchen"),
+)
+
+
+def category_image(offer):
+    for category, filename, _ in CATEGORY_CARDS:
+        if offer.topic in CATEGORY_TOPICS.get(category, ()):
+            return filename
+    if offer.source in {"carpenter", "painting"}:
+        return "Plumbing_electrical.jpg"
+    return None
+
+
+def choose_featured(category, request):
+    import streamlit as st
+    set_category(category)
+    st.session_state["service_input"] = request
+    st.session_state["uc_featured_pending"] = True
+
+
+def render_featured(st):
+    from pathlib import Path
+    from html import escape
+    import base64
+    assets = Path(__file__).resolve().parent / "assets"
+    photo = assets / "Cleaning.jpg"
+    if photo.is_file():
+        encoded = base64.b64encode(photo.read_bytes()).decode("ascii")
+        st.markdown(f'<style>.st-key-uc_home_cover{{background-image:linear-gradient(105deg,rgba(247,243,255,.99),rgba(247,243,255,.94) 62%,rgba(247,243,255,.84)),url("data:image/jpeg;base64,{encoded}");background-size:cover;background-position:center;border:1px solid #e4daf7;border-radius:24px;padding:20px;}}</style>', unsafe_allow_html=True)
+    with st.container(key="uc_home_cover", border=True):
+        st.markdown(f'<div class="uc-cover-intro"><div class="uc-kicker">HELP ME CHOOSE · AI SERVICE GUIDE</div><h1>Home services, made simple.</h1><p>Find what fits your home. Explore common service needs or ask AI for a more specific recommendation.</p><span class="uc-chip">Delhi NCR</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
+        st.markdown("### Recommended starting points")
+        st.caption("Common service examples selected from our curated catalogue, not a ranking of actual customer bookings. Select Ask AI to check your requirements; no service is required.")
+        by_name = {o.name: o for o in OFFERS}
+        for start in range(0, len(FEATURED_SERVICES), 3):
+            cols = st.columns(3)
+            for col, (name, category, filename, request) in zip(cols, FEATURED_SERVICES[start:start+3]):
+                offer = by_name.get(name)
+                if offer is None:
+                    continue
+                with col:
+                    with st.container(border=True):
+                        image_path = assets / filename
+                        if image_path.is_file():
+                            st.image(str(image_path), use_container_width=True)
+                        st.markdown(f'<div class="uc-feature-cat">{escape(category)}</div><div class="uc-feature-name">{escape(offer.name)}</div><div class="uc-feature-price">{escape(offer.basis)} <strong>₹{offer.charge:,}</strong></div><div class="uc-feature-duration">{escape(duration(offer.minutes))}</div>', unsafe_allow_html=True)
+                        st.caption(offer.check)
+                        st.button("Ask AI about this service", key=f"uc_featured_{start}_{filename}", on_click=choose_featured, args=(category, request), use_container_width=True)
+                        st.markdown(f'<a class="uc-official-link uc-book-link" href="{escape(SOURCES[offer.source], quote=True)}" target="_blank" rel="noopener noreferrer">View on Urban Company ↗</a>', unsafe_allow_html=True)
+        st.caption("Listed snapshot prices only. Repair check-ups, parts, quantity and add-ons may change the total. Book and pay yourself only on the official website.")
+
+
 def render_previous_bookings(st):
     from datetime import date
     from html import escape
+    from pathlib import Path
+    assets = Path(__file__).resolve().parent / "assets"
     records = prior_bookings(st)
     with st.expander("Previous bookings · Book again", expanded=bool(records)):
         st.caption("Returning customer? Start from a service you previously completed or customize your next requirement. Only services you enter yourself appear here; this prototype is not connected to your Urban Company account.")
@@ -491,8 +553,14 @@ def render_previous_bookings(st):
             when = record["date"].strftime("%d %b %Y") if record["date"] else "Date not supplied"
             record_id = record["id"]
             with st.container(border=True):
-                st.markdown(f'<div class="uc-history-tag">SELF-REPORTED COMPLETED SERVICE</div><h3 class="uc-offer-title">{escape(offer.name)}</h3><div class="uc-history-date">{escape(when)}</div>', unsafe_allow_html=True)
-                st.caption("Past payment is not known. View the catalogue snapshot and confirm today's charge before choosing.")
+                photo_col, details_col = st.columns([1, 2])
+                with photo_col:
+                    filename = category_image(offer)
+                    if filename and (assets / filename).is_file():
+                        st.image(str(assets / filename), use_container_width=True, caption="Service category illustration")
+                with details_col:
+                    st.markdown(f'<div class="uc-history-tag">SELF-REPORTED COMPLETED SERVICE</div><h3 class="uc-offer-title">{escape(offer.name)}</h3><div class="uc-history-date">{escape(when)}</div><div class="uc-feature-price">{escape(offer.basis)} <strong>₹{offer.charge:,}</strong></div><div class="uc-feature-duration">{escape(duration(offer.minutes))}</div>', unsafe_allow_html=True)
+                    st.caption("Catalogue snapshot, not the amount previously paid. Confirm today's total before choosing.")
                 a, b, c = st.columns([2, 2, 1])
                 a.button("View same package", key=f"uc_repeat_{record_id}", on_click=view_prior_booking, args=(record_id,), use_container_width=True)
                 b.button("Customize", key=f"uc_edit_prior_{record_id}", on_click=customize_prior_booking, args=(record["offer"],), use_container_width=True)
@@ -602,8 +670,8 @@ def render():
     from pathlib import Path
     st.markdown(UC_STYLE, unsafe_allow_html=True)
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="uc-hero"><div class="uc-kicker">Help Me Choose · AI service guide</div><h1>Home services, made simple.</h1><p>Need a new service or returning to a previous one? Compare what is included, check charges and duration, and decide what fits your needs.</p><span class="uc-chip">Delhi NCR catalogue</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
-    st.caption("MVP v2.1 · No bookings or account actions · No obligation to buy")
+    render_featured(st)
+    st.caption("MVP v2.2 · No bookings or account actions · No obligation to buy")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
@@ -642,7 +710,8 @@ def render():
         for col, example in zip(quick, ("Shoulder massage", "Clean two bathrooms", "My AC is not cooling")):
             col.button(example, key=f"quick_{example}", on_click=set_example, args=(example,), use_container_width=True)
 
-    if submitted:
+    featured_requested = st.session_state.pop("uc_featured_pending", False)
+    if submitted or featured_requested:
         st.session_state["service_job"] = query.strip()
         st.session_state["service_revision"] = st.session_state.get("service_revision", 0) + 1
         if len(query.strip()) >= 3:
@@ -653,7 +722,7 @@ def render():
             st.session_state["service_route"] = ([], "", "")
 
     job = st.session_state.get("service_job")
-    if submitted and (not job or len(job) < 3):
+    if (submitted or featured_requested) and (not job or len(job) < 3):
         st.warning("Enter a short description of what you need.")
     elif job:
         if MEDICAL_REQUEST.search(job):
