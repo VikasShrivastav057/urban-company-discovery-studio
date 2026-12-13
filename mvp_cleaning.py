@@ -332,7 +332,7 @@ def show_offer(st, offer, context="result"):
         index = OFFERS.index(offer)
         saved = index in saved_ids(st)
         a, b = st.columns([3, 2])
-        a.link_button("View official service ↗", SOURCES[offer.source], use_container_width=True)
+        a.markdown(f'<a class="uc-official-link" href="{escape(SOURCES[offer.source], quote=True)}" target="_blank" rel="noopener noreferrer">View official service ↗</a>', unsafe_allow_html=True)
         b.button("✓ Saved" if saved else "+ Compare", key=f"uc_save_{context}_{index}", on_click=toggle_saved, args=(index,), disabled=not saved and len(saved_ids(st)) >= 3, use_container_width=True)
 
 
@@ -367,6 +367,7 @@ UC_STYLE = """
 [data-testid="stImage"] img {border-radius:12px;object-fit:cover;}
 @media(max-width:640px){[data-testid="stMainBlockContainer"]{padding-left:1rem;padding-right:1rem;padding-top:1rem;}.uc-hero{padding:22px 19px;border-radius:16px;}.uc-brand{font-size:18px;}.uc-hero h1{font-size:33px;}.uc-metric strong{font-size:17px;}.uc-hero p{font-size:14px;}}
 .uc-steps{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;background:white;border:1px solid #e6e5eb;padding:15px 18px;border-radius:14px;font-size:13px;color:#403b4b;margin:8px 0 18px;}.uc-steps b{color:#663ab6;background:#f0eafd;border-radius:7px;padding:5px 8px;margin-right:5px;}.uc-result-banner{border-left:4px solid #663ab6;border-radius:0 12px 12px 0;background:#f0ebfc;padding:16px 20px;margin-top:14px;}.uc-result-banner h3{color:#201936;font-size:21px;overflow-wrap:anywhere;margin:5px 0;}.uc-result-banner p{font-size:13px;color:#54496c;margin:0;}.uc-status{font-weight:750;font-size:11px;letter-spacing:1.4px;color:#6038ac;}.uc-compare{background:white;border:1px solid #e3deeb;padding:17px;border-radius:14px;font-size:14px;overflow-wrap:anywhere;}.uc-compare h4{font-size:18px;line-height:1.3;color:#17171c;}.uc-compare p{color:#504b5b;line-height:1.5;}.uc-compare-price{font-weight:800;font-size:26px;color:#17171c;}.uc-compare small{color:#625a70;}.uc-compare hr{border:0;border-top:1px solid #e6e2eb;}.uc-compare b{color:#292136;}.uc-metric{overflow-wrap:anywhere;}.uc-offer-title{overflow-wrap:anywhere;}
+.uc-history-tag{font-size:11px;font-weight:750;color:#5a368f;letter-spacing:1px;margin-bottom:7px;}.uc-history-date{font-size:14px;color:#625a70;margin-bottom:8px;}.uc-official-link{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid #ddd7e8;border-radius:10px;padding:9px 10px;text-decoration:none!important;color:#513195!important;font-size:14px;font-weight:650;text-align:center;background:white;}.uc-official-link:hover{border-color:#663ab6;background:#f7f2ff;}
 </style>
 """
 
@@ -392,6 +393,85 @@ def start_over():
     import streamlit as st
     for key in ("service_job", "service_route", "service_input"):
         st.session_state.pop(key, None)
+
+
+def prior_bookings(st):
+    """Session-only history explicitly entered by the visitor, never fetched from UC."""
+    return st.session_state.setdefault("uc_previous_bookings", [])
+
+
+def remove_prior_booking(record_id):
+    import streamlit as st
+    st.session_state["uc_previous_bookings"] = [
+        r for r in prior_bookings(st) if r["id"] != record_id
+    ]
+    if st.session_state.get("uc_view_prior") == record_id:
+        st.session_state.pop("uc_view_prior", None)
+
+
+def view_prior_booking(record_id):
+    import streamlit as st
+    st.session_state["uc_view_prior"] = record_id
+
+
+def customize_prior_booking(index):
+    import streamlit as st
+    set_example(OFFERS[index].topic)
+    st.session_state.pop("uc_view_prior", None)
+
+
+def render_previous_bookings(st):
+    from datetime import date
+    from html import escape
+    records = prior_bookings(st)
+    with st.expander("Previous bookings · Book again", expanded=bool(records)):
+        st.caption("Returning customer? Start from a service you previously completed or customize your next requirement. Only services you enter yourself appear here; this prototype is not connected to your Urban Company account.")
+        with st.form("uc_add_previous", clear_on_submit=True):
+            index = st.selectbox(
+                "Which service did you previously complete?",
+                list(range(len(OFFERS))), index=None,
+                format_func=lambda i: OFFERS[i].name + (" · " + OFFERS[i].catalogue if OFFERS[i].catalogue else ""),
+                key="uc_prior_offer",
+                placeholder="Choose a previously completed service",
+            )
+            completed_on = st.date_input(
+                "Completion date (optional)", value=None, max_value=date.today(),
+                min_value=date(2000, 1, 1), key="uc_prior_date",
+                help="Leave blank if you do not remember. No booking ID or account information is needed.",
+            )
+            added = st.form_submit_button("Add previous completed service", use_container_width=True)
+        if added:
+            if index is None:
+                st.warning("Please choose a service you actually completed.")
+            elif completed_on is not None and completed_on > date.today():
+                st.warning("A completed service cannot be in the future.")
+            elif len(records) >= 10:
+                st.warning("You can keep up to ten previous services in this session.")
+            elif any(r["offer"] == index and r["date"] == completed_on for r in records):
+                st.info("This previous service is already recorded.")
+            else:
+                next_id = st.session_state.get("uc_prior_sequence", 0) + 1
+                st.session_state["uc_prior_sequence"] = next_id
+                records.append({"id": next_id, "offer": index, "date": completed_on})
+                st.success("Previous service saved for this session.")
+        if not records:
+            st.info("No previous services entered. Add one above, or use the new-service search below.")
+        for record in reversed(records):
+            offer = OFFERS[record["offer"]]
+            when = record["date"].strftime("%d %b %Y") if record["date"] else "Date not supplied"
+            record_id = record["id"]
+            with st.container(border=True):
+                st.markdown(f'<div class="uc-history-tag">SELF-REPORTED COMPLETED SERVICE</div><h3 class="uc-offer-title">{escape(offer.name)}</h3><div class="uc-history-date">{escape(when)}</div>', unsafe_allow_html=True)
+                st.caption("Past payment is not known. View the catalogue snapshot and confirm today's charge before choosing.")
+                a, b, c = st.columns([2, 2, 1])
+                a.button("View same package", key=f"uc_repeat_{record_id}", on_click=view_prior_booking, args=(record_id,), use_container_width=True)
+                b.button("Customize", key=f"uc_edit_prior_{record_id}", on_click=customize_prior_booking, args=(record["offer"],), use_container_width=True)
+                c.button("Remove", key=f"uc_remove_prior_{record_id}", on_click=remove_prior_booking, args=(record_id,), use_container_width=True)
+                if st.session_state.get("uc_view_prior") == record_id:
+                    st.markdown("**Review the package before deciding**")
+                    show_offer(st, offer, f"prior_{record_id}")
+                    st.caption("Only choose this service if you need it again. Complete any booking yourself on the official Urban Company site.")
+        st.caption("History is temporary, stored in your current session only, and is not sent to Groq. No reminders, automatic bookings or account access.")
 
 
 def ai_topics(job):
@@ -486,8 +566,9 @@ def render():
     from pathlib import Path
     st.markdown(UC_STYLE, unsafe_allow_html=True)
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="uc-hero"><div class="uc-kicker">Help Me Choose · AI service guide</div><h1>Home services, made simple.</h1><p>Tell us what you need. Find the right service, compare what is included, and check the charges and duration before deciding.</p><span class="uc-chip">Delhi NCR catalogue</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
-    st.caption("MVP v1.9 · No bookings or account actions · No obligation to buy")
+    st.markdown(f'<div class="uc-hero"><div class="uc-kicker">Help Me Choose · AI service guide</div><h1>Home services, made simple.</h1><p>Need a new service or returning to a previous one? Compare what is included, check charges and duration, and decide what fits your needs.</p><span class="uc-chip">Delhi NCR catalogue</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
+    st.caption("MVP v2.0 · No bookings or account actions · No obligation to buy")
+    render_previous_bookings(st)
     with st.form("service_request", border=True):
         st.markdown("### What can we help you with?")
         query = st.text_area(
