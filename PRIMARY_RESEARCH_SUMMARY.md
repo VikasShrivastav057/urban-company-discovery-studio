@@ -54,6 +54,11 @@ Researcher-reported answers; preserve ambiguity rather than infer eligible compl
 
 Five reported a subsequent need within 90 days; C8 explicitly did not. Same-category fresh paid services can count as eligible repeats; warranty visits and redos do not. C3/C5/C6 need clarification before their reported repeat bookings can be treated as qualifying completions. C7 explicitly reports new work. C8 remains a useful non-repeat comparison, but cannot be counted as a confirmed member of the narrower segment requiring another need within 90 days. C2's specific need and local-provider consideration remain unclear. The six recent interview records cover both reported booking outcomes, not a verified cohort of six narrow-segment members or a measured eligible repeat-completion rate. Do not reinterpret these responses as verified transaction data.
 
+
+### Clarification of fresh repeat appointments
+C3: "No Same" in response to whether the repeat massage was a fresh appointment. Retain reported repeat booking history, but do not count as a confirmed eligible fresh repeat; whether it was rework, warranty or another kind of appointment remains unknown.
+C5: Yes, fresh salon appointment. C6: Yes, fresh haircut appointment. Together with C7 (new cleaning work), three recent participants report fresh repeat work and a repeat within 90 days. C3 remains unconfirmed for eligible repeat completion, C2 has an incomplete observation window, and C8 reports no repeat and no additional need within the window. These self-reports do not establish the production cohort metric. C6 offers the clearest evidence of narrow target-segment fit; C7 is a useful contrast, and C8 illustrates non-return without a confirmed in-window need. No further clarification is necessary to describe the research honestly with these limitations.
+
 ## Opportunity
 When an eligible returning customer has another genuine home-service need, guided matching may reduce selection friction relative to manual navigation or calling a local provider. This is a hypothesis, not a validated causal driver or measured lift. Do not recommend work that is not needed.
 
