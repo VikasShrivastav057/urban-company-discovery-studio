@@ -373,6 +373,7 @@ UC_STYLE = """
 .st-key-uc_floating_card{background:#fff!important;border:1px solid #e4dcef!important;border-radius:20px!important;padding:18px!important;box-shadow:0 12px 30px rgba(64,39,104,.12);animation:uc-slide-in .38s ease-out;}.st-key-uc_floating_card [data-testid="stImage"] img{width:100%!important;aspect-ratio:16/10;object-fit:cover;border-radius:15px;}.uc-slide-title{font-size:clamp(17px,2vw,23px);font-weight:750;line-height:1.22;letter-spacing:-.3px;color:#17171c;overflow-wrap:anywhere;margin:4px 0 7px;}.uc-slide-position{text-align:center;padding:5px 0;color:#625a70;}.uc-slide-dot{display:inline-block;width:8px;height:8px;border-radius:9px;background:#d9d0e8;margin:0 4px;}.uc-slide-dot.active{width:22px;background:#663ab6;}.uc-slide-position small{font-size:12px;}@keyframes uc-slide-in{from{opacity:.5;transform:translateX(10px);}to{opacity:1;transform:translateX(0);}}@media(prefers-reduced-motion:reduce){.st-key-uc_floating_card{animation:none;}}@media(max-width:640px){.st-key-uc_floating_card{padding:10px!important;}.uc-slide-title{font-size:20px;}}
 .st-key-uc_floating_card .uc-feature-cat{font-size:10px;}.st-key-uc_floating_card .uc-feature-price{margin:4px 0 2px;font-size:11px;}.st-key-uc_floating_card .uc-feature-price strong{font-size:20px;}.st-key-uc_floating_card .uc-feature-duration{font-size:12px;}.st-key-uc_floating_card [data-testid="stCaptionContainer"] p{font-size:12px;line-height:1.35;}.st-key-uc_floating_card [data-testid="stButton"] button,.st-key-uc_floating_card .uc-official-link{min-height:40px;padding:7px 9px;font-size:12px;}.st-key-uc_floating_card [data-testid="stButton"] button p{font-size:12px;}.st-key-uc_floating_card .uc-official-link{box-sizing:border-box;}@media(max-width:640px){.st-key-uc_floating_card [data-testid="stImage"] img{aspect-ratio:16/10;}.st-key-uc_floating_card [data-testid="stButton"] button,.st-key-uc_floating_card .uc-official-link{min-height:44px;}}
 .st-key-uc_history_cover{background:white!important;border:1px solid #e5dfed!important;border-radius:18px!important;padding:14px!important;box-shadow:0 6px 18px rgba(42,25,70,.06);}.st-key-uc_history_cover [data-testid="stImage"] img{width:100%!important;aspect-ratio:16/8;object-fit:cover;border-radius:12px;}.uc-history-heading{font-size:clamp(21px,2.5vw,27px)!important;line-height:1.15!important;margin:5px 0 8px!important;color:#17171c;}.uc-history-intro{font-size:14px;line-height:1.5;color:#54496c;margin:0 0 8px;}.st-key-uc_history_cover [data-testid="stButton"] button{background:#f1ebfc!important;color:#513195!important;border:1px solid #e0d4f4!important;}@media(max-width:640px){.st-key-uc_history_cover{padding:10px!important;}}
+.uc-top-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 15px;}.uc-top-chips .uc-chip{margin:0;}@media(max-width:640px){.uc-top-chips{gap:4px;margin-bottom:12px;}.uc-top-chips .uc-chip{font-size:11px;padding:6px 9px;}}
 </style>
 """
 
@@ -491,7 +492,7 @@ def render_featured(st):
         encoded = base64.b64encode(photo.read_bytes()).decode("ascii")
         st.markdown(f'<style>.st-key-uc_home_cover{{background-image:linear-gradient(105deg,rgba(247,243,255,.99),rgba(247,243,255,.94) 62%,rgba(247,243,255,.84)),url("data:image/jpeg;base64,{encoded}");background-size:cover;background-position:center;border:1px solid #e4daf7;border-radius:24px;padding:20px;}}</style>', unsafe_allow_html=True)
     with st.container(key="uc_home_cover", border=True):
-        st.markdown(f'<div class="uc-cover-intro"><div class="uc-kicker">HELP ME CHOOSE · AI SERVICE GUIDE</div><h1>Home services, made simple.</h1><p>Find what fits your home. Explore common service needs or ask AI for a more specific recommendation.</p><span class="uc-chip">Delhi NCR</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="uc-cover-intro"><div class="uc-kicker">HELP ME CHOOSE · AI SERVICE GUIDE</div><h1>Home services, made simple.</h1><p>Find what fits your home. Explore common service needs or ask AI for a more specific recommendation.</p></div>', unsafe_allow_html=True)
         st.markdown("### Recommended starting points")
         st.caption("Common service examples selected from our curated catalogue, not a ranking of actual customer bookings. Select Ask AI to check your requirements; no service is required.")
         by_name = {o.name: o for o in OFFERS}
@@ -712,9 +713,10 @@ def render():
 
     from pathlib import Path
     st.markdown(UC_STYLE, unsafe_allow_html=True)
+    st.markdown(f'<div class="uc-top-chips"><span class="uc-chip">Delhi NCR</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
     render_featured(st)
-    st.caption("MVP v2.5 · No bookings or account actions · No obligation to buy")
+    st.caption("MVP v2.6 · No bookings or account actions · No obligation to buy")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
