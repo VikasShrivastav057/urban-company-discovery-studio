@@ -668,6 +668,13 @@ def ai_topics(job, category=None):
         return [], "Safety rule", ""
     job = positive_request(job)
     permitted = allowed_topics(category)
+    # Broad cleaning searches should work even without the model.
+    phrase = re.sub(r"[\s,!?./-]+", " ", job.casefold()).strip()
+    if re.fullmatch(r"(?:(?:please|i need|i want|looking for|book|a|my|the|for|of|full|whole|entire|deep|professional|home|house|apartment|flat|furnished|unfurnished|empty|occupied|vacant|services?|ghar|ki|का|की|घर|करनी|है) )*(?:cleaning|clean|safai|सफाई)(?: (?:services?|please|my|the|home|house|apartment|flat|for|of|at|needed|करनी|है))*", phrase):
+        if "Full apartment" not in permitted:
+            return [], "Clarification needed", "Choose Home cleaning or All services to see cleaning options."
+        choices = ["Full apartment"] + [t for t in CATEGORY_TOPICS["Home cleaning"] if t != "Full apartment" and t in permitted]
+        return choices, "Cleaning options from the catalogue", ""
     detected = detect_topics(job)
     fallback = [topic for topic in detected if topic in permitted]
     if detected and not fallback:
@@ -679,6 +686,8 @@ def ai_topics(job, category=None):
         return [], "Clarification needed", "Which pest are you dealing with? For example, cockroaches or another pest. We will only show a documented match."
     if has(job, r"\b(?:ac|a/c|air conditioner)\s+(?:service|servicing)\s*[.!?]?\s*$") and not has(job, r"\b(?:routine|maintenance|clean\w*|foam|jet|repair|fault|cool\w*)\b"):
         return [], "Clarification needed", "Is this routine AC cleaning or an AC fault such as poor cooling?"
+    if fallback and set(fallback) <= set(CATEGORY_TOPICS["Home cleaning"]) and has(job.casefold(), r"\b(?:cleaning|clean|safai)\b|सफाई") and not has(job.casefold(), r"\b(?:except|without|exclude|repair|not|don't|no)\b"):
+        return fallback, "Cleaning options from the catalogue", ""
     # A diagnostic visit is a valid first step for a repair, even when
     # there is no fixed-price repair package for the specific fault.
     diagnostics = {"Washing machine check-up", "Refrigerator check-up",
@@ -784,30 +793,6 @@ def render():
             help="Your requirement is sent to Groq when AI routing is available. Do not enter names, addresses, phone numbers or other personal details.",
         )
         submitted = st.form_submit_button("Get AI recommendations →", type="primary", use_container_width=True)
-    with st.expander("Explore service categories", expanded=not bool(st.session_state.get("service_job"))):
-        st.caption("Choose a category, then tell the AI what you actually need. You can also search across all services.")
-        st.button(("✓ " if category == "Carpentry & painting" else "") + "Carpentry & painting", key="category_carpentry_painting", on_click=set_category, args=("Carpentry & painting",), use_container_width=True, type="primary" if category == "Carpentry & painting" else "secondary")
-        assets = Path(__file__).resolve().parent / "assets"
-        for start in range(0, len(CATEGORY_CARDS), 3):
-            cols = st.columns(3)
-            for col, (label, filename, example) in zip(cols, CATEGORY_CARDS[start:start+3]):
-                with col:
-                    image_path = assets / filename
-                    if image_path.is_file():
-                        st.image(str(image_path), use_container_width=True)
-                    st.button(("✓ " if category == label else "") + label, key=f"category_{filename}", on_click=set_category, args=(label,), use_container_width=True, type="primary" if category == label else "secondary")
-    if category:
-        st.markdown(f'<div class="uc-category-selected"><span class="uc-status">SELECTED CATEGORY</span><h3>{escape(category)}</h3><p>{escape(CATEGORY_QUESTIONS[category])}</p></div>', unsafe_allow_html=True)
-        st.button("← All services / change category", key="clear_category_v21", on_click=set_category, args=(None,))
-    st.caption("Catalogue snapshot, not live quotes. Verify details on the official listing.")
-    st.markdown('<div class="uc-steps"><span><b>01</b> Describe your need</span><span><b>02</b> Compare suitable options</span><span><b>03</b> Choose on Urban Company</span></div>', unsafe_allow_html=True)
-    if st.session_state.get("service_job"):
-        st.button("Clear search / start again", on_click=start_over)
-    elif not submitted and not category:
-        st.markdown("**Try a common request**")
-        quick = st.columns(3)
-        for col, example in zip(quick, ("Shoulder massage", "Clean two bathrooms", "My AC is not cooling")):
-            col.button(example, key=f"quick_{example}", on_click=set_example, args=(example,), use_container_width=True)
 
     featured_requested = st.session_state.pop("uc_featured_pending", False)
     if submitted or featured_requested:
@@ -865,7 +850,7 @@ def render():
                 revision = st.session_state["service_revision"]
                 topic = topics[0]
                 if len(topics) > 1:
-                    topic = st.selectbox("Which job should we focus on?", topics, key=f"service_topic_{revision}")
+                    topic = st.selectbox("What needs cleaning?" if route == "Cleaning options from the catalogue" else "Which job should we focus on?", topics, key=f"service_topic_{revision}")
                 st.markdown("### Your matching services")
                 st.caption(topic + " · Review the options below; choose only what you need.")
                 if topic == "Back massage":
@@ -892,6 +877,31 @@ def render():
                     st.link_button("Browse Urban Company listings", source_hint(job))
                 else:
                     st.caption("Dec 2026 catalogue snapshot. Prices are in INR. Service duration is different from appointment availability. Use the official listing to check current totals and slots.")
+
+    with st.expander("Explore service categories", expanded=not bool(st.session_state.get("service_job"))):
+        st.caption("Choose a category, then tell the AI what you actually need. You can also search across all services.")
+        st.button(("✓ " if category == "Carpentry & painting" else "") + "Carpentry & painting", key="category_carpentry_painting", on_click=set_category, args=("Carpentry & painting",), use_container_width=True, type="primary" if category == "Carpentry & painting" else "secondary")
+        assets = Path(__file__).resolve().parent / "assets"
+        for start in range(0, len(CATEGORY_CARDS), 3):
+            cols = st.columns(3)
+            for col, (label, filename, example) in zip(cols, CATEGORY_CARDS[start:start+3]):
+                with col:
+                    image_path = assets / filename
+                    if image_path.is_file():
+                        st.image(str(image_path), use_container_width=True)
+                    st.button(("✓ " if category == label else "") + label, key=f"category_{filename}", on_click=set_category, args=(label,), use_container_width=True, type="primary" if category == label else "secondary")
+    if category:
+        st.markdown(f'<div class="uc-category-selected"><span class="uc-status">SELECTED CATEGORY</span><h3>{escape(category)}</h3><p>{escape(CATEGORY_QUESTIONS[category])}</p></div>', unsafe_allow_html=True)
+        st.button("← All services / change category", key="clear_category_v21", on_click=set_category, args=(None,))
+    st.caption("Catalogue snapshot, not live quotes. Verify details on the official listing.")
+    st.markdown('<div class="uc-steps"><span><b>01</b> Describe your need</span><span><b>02</b> Compare suitable options</span><span><b>03</b> Choose on Urban Company</span></div>', unsafe_allow_html=True)
+    if st.session_state.get("service_job"):
+        st.button("Clear search / start again", on_click=start_over)
+    elif not submitted and not category:
+        st.markdown("**Try a common request**")
+        quick = st.columns(3)
+        for col, example in zip(quick, ("Shoulder massage", "Clean two bathrooms", "My AC is not cooling")):
+            col.button(example, key=f"quick_{example}", on_click=set_example, args=(example,), use_container_width=True)
 
     st.markdown("### Your comparison shortlist")
     st.caption("Save up to three options with + Compare. Nothing is booked or added to a cart.")
