@@ -372,6 +372,7 @@ UC_STYLE = """
 .uc-cover-intro{padding:12px 8px 14px;}.uc-cover-intro h1{font-size:clamp(30px,4vw,46px);line-height:1.12;letter-spacing:-1.6px;margin:0 0 12px;color:#17171c;}.uc-cover-intro p{font-size:16px;color:#4c4658;max-width:700px;line-height:1.55;}.uc-feature-cat{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#6038ac;font-weight:750;}.uc-feature-name{font-size:17px;color:#17171c;font-weight:750;line-height:1.3;overflow-wrap:anywhere;margin:5px 0;min-height:45px;}.uc-feature-price{font-size:12px;color:#625a70;margin:8px 0 3px;}.uc-feature-price strong{font-size:23px;color:#17171c;}.uc-feature-duration{font-size:13px;color:#54496c;}.uc-book-link{background:#17171c!important;color:white!important;border-color:#17171c!important;}.uc-book-link:hover{background:#39343f!important;color:white!important;}.st-key-uc_home_cover [data-testid="stImage"] img{aspect-ratio:2/1;object-fit:cover;}@media(max-width:640px){.st-key-uc_home_cover{padding:9px!important;}.uc-cover-intro{padding:10px 3px;}.uc-feature-name{min-height:0;}}
 .st-key-uc_floating_card{background:#fff!important;border:1px solid #e4dcef!important;border-radius:20px!important;padding:18px!important;box-shadow:0 12px 30px rgba(64,39,104,.12);animation:uc-slide-in .38s ease-out;}.st-key-uc_floating_card [data-testid="stImage"] img{width:100%!important;aspect-ratio:16/10;object-fit:cover;border-radius:15px;}.uc-slide-title{font-size:clamp(17px,2vw,23px);font-weight:750;line-height:1.22;letter-spacing:-.3px;color:#17171c;overflow-wrap:anywhere;margin:4px 0 7px;}.uc-slide-position{text-align:center;padding:5px 0;color:#625a70;}.uc-slide-dot{display:inline-block;width:8px;height:8px;border-radius:9px;background:#d9d0e8;margin:0 4px;}.uc-slide-dot.active{width:22px;background:#663ab6;}.uc-slide-position small{font-size:12px;}@keyframes uc-slide-in{from{opacity:.5;transform:translateX(10px);}to{opacity:1;transform:translateX(0);}}@media(prefers-reduced-motion:reduce){.st-key-uc_floating_card{animation:none;}}@media(max-width:640px){.st-key-uc_floating_card{padding:10px!important;}.uc-slide-title{font-size:20px;}}
 .st-key-uc_floating_card .uc-feature-cat{font-size:10px;}.st-key-uc_floating_card .uc-feature-price{margin:4px 0 2px;font-size:11px;}.st-key-uc_floating_card .uc-feature-price strong{font-size:20px;}.st-key-uc_floating_card .uc-feature-duration{font-size:12px;}.st-key-uc_floating_card [data-testid="stCaptionContainer"] p{font-size:12px;line-height:1.35;}.st-key-uc_floating_card [data-testid="stButton"] button,.st-key-uc_floating_card .uc-official-link{min-height:40px;padding:7px 9px;font-size:12px;}.st-key-uc_floating_card [data-testid="stButton"] button p{font-size:12px;}.st-key-uc_floating_card .uc-official-link{box-sizing:border-box;}@media(max-width:640px){.st-key-uc_floating_card [data-testid="stImage"] img{aspect-ratio:16/10;}.st-key-uc_floating_card [data-testid="stButton"] button,.st-key-uc_floating_card .uc-official-link{min-height:44px;}}
+.st-key-uc_history_cover{background:white!important;border:1px solid #e5dfed!important;border-radius:18px!important;padding:14px!important;box-shadow:0 6px 18px rgba(42,25,70,.06);}.st-key-uc_history_cover [data-testid="stImage"] img{width:100%!important;aspect-ratio:16/8;object-fit:cover;border-radius:12px;}.uc-history-heading{font-size:clamp(21px,2.5vw,27px)!important;line-height:1.15!important;margin:5px 0 8px!important;color:#17171c;}.uc-history-intro{font-size:14px;line-height:1.5;color:#54496c;margin:0 0 8px;}.st-key-uc_history_cover [data-testid="stButton"] button{background:#f1ebfc!important;color:#513195!important;border:1px solid #e0d4f4!important;}@media(max-width:640px){.st-key-uc_history_cover{padding:10px!important;}}
 </style>
 """
 
@@ -537,66 +538,81 @@ def render_featured(st):
         st.caption("Listed snapshot prices only. Repair check-ups, parts, quantity and add-ons may change the total. Book and pay yourself only on the official website.")
 
 
+def toggle_history():
+    import streamlit as st
+    st.session_state["uc_history_open"] = not st.session_state.get("uc_history_open", bool(prior_bookings(st)))
+
+
 def render_previous_bookings(st):
     from datetime import date
     from html import escape
     from pathlib import Path
     assets = Path(__file__).resolve().parent / "assets"
     records = prior_bookings(st)
-    with st.expander("Previous bookings · Book again", expanded=bool(records)):
-        st.caption("Returning customer? Start from a service you previously completed or customize your next requirement. Only services you enter yourself appear here; this prototype is not connected to your Urban Company account.")
-        with st.form("uc_add_previous", clear_on_submit=True):
-            index = st.selectbox(
-                "Which service did you previously complete?",
-                list(range(len(OFFERS))), index=None,
-                format_func=lambda i: OFFERS[i].name + (" · " + OFFERS[i].catalogue if OFFERS[i].catalogue else ""),
-                key="uc_prior_offer",
-                placeholder="Choose a previously completed service",
-            )
-            completed_on = st.date_input(
-                "Completion date (optional)", value=None, max_value=date.today(),
-                min_value=date(2000, 1, 1), key="uc_prior_date",
-                help="Leave blank if you do not remember. No booking ID or account information is needed.",
-            )
-            added = st.form_submit_button("Add previous completed service", use_container_width=True)
-        if added:
-            if index is None:
-                st.warning("Please choose a service you actually completed.")
-            elif completed_on is not None and completed_on > date.today():
-                st.warning("A completed service cannot be in the future.")
-            elif len(records) >= 10:
-                st.warning("You can keep up to ten previous services in this session.")
-            elif any(r["offer"] == index and r["date"] == completed_on for r in records):
-                st.info("This previous service is already recorded.")
-            else:
-                next_id = st.session_state.get("uc_prior_sequence", 0) + 1
-                st.session_state["uc_prior_sequence"] = next_id
-                records.append({"id": next_id, "offer": index, "date": completed_on})
-                st.success("Previous service saved for this session.")
-        if not records:
-            st.info("No previous services entered. Add one above, or use the new-service search below.")
-        for record in reversed(records):
-            offer = OFFERS[record["offer"]]
-            when = record["date"].strftime("%d %b %Y") if record["date"] else "Date not supplied"
-            record_id = record["id"]
-            with st.container(border=True):
-                photo_col, details_col = st.columns([1, 2])
-                with photo_col:
-                    filename = category_image(offer)
-                    if filename and (assets / filename).is_file():
-                        st.image(str(assets / filename), use_container_width=True, caption="Service category illustration")
-                with details_col:
-                    st.markdown(f'<div class="uc-history-tag">SELF-REPORTED COMPLETED SERVICE</div><h3 class="uc-offer-title">{escape(offer.name)}</h3><div class="uc-history-date">{escape(when)}</div><div class="uc-feature-price">{escape(offer.basis)} <strong>₹{offer.charge:,}</strong></div><div class="uc-feature-duration">{escape(duration(offer.minutes))}</div>', unsafe_allow_html=True)
-                    st.caption("Catalogue snapshot, not the amount previously paid. Confirm today's total before choosing.")
-                a, b, c = st.columns([2, 2, 1])
-                a.button("View same package", key=f"uc_repeat_{record_id}", on_click=view_prior_booking, args=(record_id,), use_container_width=True)
-                b.button("Customize", key=f"uc_edit_prior_{record_id}", on_click=customize_prior_booking, args=(record["offer"],), use_container_width=True)
-                c.button("Remove", key=f"uc_remove_prior_{record_id}", on_click=remove_prior_booking, args=(record_id,), use_container_width=True)
-                if st.session_state.get("uc_view_prior") == record_id:
-                    st.markdown("**Review the package before deciding**")
-                    show_offer(st, offer, f"prior_{record_id}")
-                    st.caption("Only choose this service if you need it again. Complete any booking yourself on the official Urban Company site.")
-        st.caption("History is temporary, stored in your current session only, and is not sent to Groq. No reminders, automatic bookings or account access.")
+    with st.container(key="uc_history_cover", border=True):
+        picture, details = st.columns([1.15, 2], vertical_alignment="center")
+        with picture:
+            history_image = assets / "Cleaning.jpg"
+            if history_image.is_file():
+                st.image(str(history_image), use_container_width=True)
+        with details:
+            st.markdown(f'<div class="uc-history-tag">YOUR SERVICES</div><h2 class="uc-history-heading">Previous bookings</h2><p class="uc-history-intro">Need a service again? Revisit your previous package or customize it with AI.</p><span class="uc-chip">{len(records)} saved completed service{"s" if len(records) != 1 else ""}</span>', unsafe_allow_html=True)
+            st.button("Hide previous bookings" if st.session_state.get("uc_history_open", bool(records)) else "View previous bookings · Book again →", key="uc_toggle_history", on_click=toggle_history, use_container_width=True)
+    if st.session_state.get("uc_history_open", bool(records)):
+        with st.container(border=True):
+            st.caption("Returning customer? Start from a service you previously completed or customize your next requirement. Only services you enter yourself appear here; this prototype is not connected to your Urban Company account.")
+            with st.form("uc_add_previous", clear_on_submit=True):
+                index = st.selectbox(
+                    "Which service did you previously complete?",
+                    list(range(len(OFFERS))), index=None,
+                    format_func=lambda i: OFFERS[i].name + (" · " + OFFERS[i].catalogue if OFFERS[i].catalogue else ""),
+                    key="uc_prior_offer",
+                    placeholder="Choose a previously completed service",
+                )
+                completed_on = st.date_input(
+                    "Completion date (optional)", value=None, max_value=date.today(),
+                    min_value=date(2000, 1, 1), key="uc_prior_date",
+                    help="Leave blank if you do not remember. No booking ID or account information is needed.",
+                )
+                added = st.form_submit_button("Add previous completed service", use_container_width=True)
+            if added:
+                if index is None:
+                    st.warning("Please choose a service you actually completed.")
+                elif completed_on is not None and completed_on > date.today():
+                    st.warning("A completed service cannot be in the future.")
+                elif len(records) >= 10:
+                    st.warning("You can keep up to ten previous services in this session.")
+                elif any(r["offer"] == index and r["date"] == completed_on for r in records):
+                    st.info("This previous service is already recorded.")
+                else:
+                    next_id = st.session_state.get("uc_prior_sequence", 0) + 1
+                    st.session_state["uc_prior_sequence"] = next_id
+                    records.append({"id": next_id, "offer": index, "date": completed_on})
+                    st.success("Previous service saved for this session.")
+            if not records:
+                st.info("No previous services entered. Add one above, or use the new-service search below.")
+            for record in reversed(records):
+                offer = OFFERS[record["offer"]]
+                when = record["date"].strftime("%d %b %Y") if record["date"] else "Date not supplied"
+                record_id = record["id"]
+                with st.container(border=True):
+                    photo_col, details_col = st.columns([1, 2])
+                    with photo_col:
+                        filename = category_image(offer)
+                        if filename and (assets / filename).is_file():
+                            st.image(str(assets / filename), use_container_width=True, caption="Service category illustration")
+                    with details_col:
+                        st.markdown(f'<div class="uc-history-tag">SELF-REPORTED COMPLETED SERVICE</div><h3 class="uc-offer-title">{escape(offer.name)}</h3><div class="uc-history-date">{escape(when)}</div><div class="uc-feature-price">{escape(offer.basis)} <strong>₹{offer.charge:,}</strong></div><div class="uc-feature-duration">{escape(duration(offer.minutes))}</div>', unsafe_allow_html=True)
+                        st.caption("Catalogue snapshot, not the amount previously paid. Confirm today's total before choosing.")
+                    a, b, c = st.columns([2, 2, 1])
+                    a.button("View same package", key=f"uc_repeat_{record_id}", on_click=view_prior_booking, args=(record_id,), use_container_width=True)
+                    b.button("Customize", key=f"uc_edit_prior_{record_id}", on_click=customize_prior_booking, args=(record["offer"],), use_container_width=True)
+                    c.button("Remove", key=f"uc_remove_prior_{record_id}", on_click=remove_prior_booking, args=(record_id,), use_container_width=True)
+                    if st.session_state.get("uc_view_prior") == record_id:
+                        st.markdown("**Review the package before deciding**")
+                        show_offer(st, offer, f"prior_{record_id}")
+                        st.caption("Only choose this service if you need it again. Complete any booking yourself on the official Urban Company site.")
+            st.caption("History is temporary, stored in your current session only, and is not sent to Groq. No reminders, automatic bookings or account access.")
 
 
 def ai_topics(job, category=None):
@@ -698,7 +714,7 @@ def render():
     st.markdown(UC_STYLE, unsafe_allow_html=True)
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
     render_featured(st)
-    st.caption("MVP v2.4 · No bookings or account actions · No obligation to buy")
+    st.caption("MVP v2.5 · No bookings or account actions · No obligation to buy")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
