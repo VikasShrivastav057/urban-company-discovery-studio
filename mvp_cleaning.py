@@ -5,7 +5,7 @@ import re
 from service_catalogue import HOME, OFFERS, SOURCES
 
 
-TOPICS = tuple(dict.fromkeys(offer.topic for offer in OFFERS))
+TOPICS = tuple(dict.fromkeys(offer.topic for offer in OFFERS)) + ("Eyebrow threading",)
 SORT_OPTIONS = ("Best match", "Lowest listed charge", "Shortest listed duration")
 
 MASSAGE_MENTION = r"massage|massaj|maalish|malish|मालिश|मसाज|swedish|spa"
@@ -184,12 +184,32 @@ def expanded_topics(text):
     return topics
 
 
+def brow_request(text):
+    text = text.casefold()
+    if not has(text, r"\b(?:eye[\s-]*brows?|brows?)\b|आइब्रो"):
+        return False
+    return not has(text, r"\b(?:no|without|skip|except|not)\s+(?:the |my )?(?:eye[\s-]*brows?|brows?|threading)\b|\b(?:microblading|tint\w*|lamination|tattoo\w*|lash\w*|upper lip only|brow waxing|eyebrows? wax\w*)\b")
+
+
+def render_threading(st):
+    with st.container(border=True, key="matchcard_threading"):
+        st.markdown('<div class="mc-body"><div class="mc-label">Salon Prime · Delhi NCR</div>'
+                    '<h3>Eyebrow threading</h3>'
+                    '<div class="mc-facts"><div>Threading range<strong>From ₹49</strong></div>'
+                    '<div>Eyebrow duration<strong>Not listed</strong></div></div>'
+                    '<div class="mc-scope">For eyebrow shaping, choose Threading under Waxing &amp; threading, then select Eyebrow.</div>'
+                    '<div class="mc-note">₹49 is the starting price across threading options. Check the eyebrow price and any minimum order before booking.</div></div>', unsafe_allow_html=True)
+        st.link_button("View threading options on Urban Company", SOURCES["salon_prime"], type="primary", use_container_width=True)
+
+
 def detect_topics(text):
     """Return distinct supported jobs without forcing a match for vague input."""
     if declines_request(text) or MEDICAL_REQUEST.search(text) or account_action(text):
         return []
     text = positive_request(text).casefold()
     topics = massage_topics(text) + appliance_topics(text)
+    if brow_request(text):
+        topics.append("Eyebrow threading")
     topics.extend(expanded_topics(text))
     if has(text, r"\b(hair ?cut|hair trim|katting|barber)\b|बाल कट"):
         topics.append("Haircut")
@@ -547,7 +567,7 @@ CATEGORY_CARDS = (
 
 
 CATEGORY_TOPICS = {
-    "Salon & spa": ("Shoulder massage", "Relaxation massage", "Haircut", "Beard styling", "Back massage", "Deep tissue massage", "Facial", "Face cleanup", "Pedicure", "Manicure", "Manicure and pedicure", "Arm waxing", "Leg waxing", "Back waxing", "Sports massage", "Foot massage", "Head massage"),
+    "Salon & spa": ("Eyebrow threading", "Shoulder massage", "Relaxation massage", "Haircut", "Beard styling", "Back massage", "Deep tissue massage", "Facial", "Face cleanup", "Pedicure", "Manicure", "Manicure and pedicure", "Arm waxing", "Leg waxing", "Back waxing", "Sports massage", "Foot massage", "Head massage"),
     "AC & repair": ("AC maintenance", "AC diagnosis", "AC installation", "AC uninstallation"),
     "Home cleaning": ("Deep bathroom cleaning", "Move-in bathroom cleaning", "Kitchen surfaces", "Kitchen chimney", "Chimney and stove", "Whole kitchen", "Full apartment", "Sofa cleaning", "Carpet cleaning", "Mattress cleaning", "Bed cleaning", "Bedroom cleaning"),
     "Appliances": ("Washing machine check-up", "Washing machine cleaning", "Refrigerator check-up", "RO repair", "RO filter check", "RO installation", "RO uninstallation", "Geyser installation", "Geyser uninstallation", "Microwave repair", "TV repair", "TV installation"),
@@ -878,6 +898,8 @@ def ai_topics(job, category=None):
     if unsupported_massage_area(job):
         # A verified targeted package is absent; do not pass this through as a direct match.
         return [], "Catalogue scope check: no exact targeted massage listing", ""
+    if "Eyebrow threading" in fallback or (fallback == ["Haircut"] and re.fullmatch(r"(?:hair ?cut)(?: for (?:men|women))?", phrase)):
+        return fallback, "Salon catalogue", ""
     if generic_pest(job) and not fallback:
         return [], "Clarification needed", "Which pest are you dealing with? For example, cockroaches or another pest. We will only show a documented match."
     if has(job, r"\b(?:ac|a/c|air conditioner)\s+(?:service|servicing)\s*[.!?]?\s*$") and not has(job, r"\b(?:routine|maintenance|clean\w*|foam|jet|repair|fault|cool\w*)\b"):
@@ -1028,7 +1050,23 @@ def render():
                     st.caption(route)
             elif not nail_match:
                 st.markdown(f'<div class="uc-result-banner"><span class="uc-status">{escape(st.session_state.get("uc_result_category") or "ALL SERVICES")} · SERVICE GUIDE</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
-            if nail_match:
+            if "Eyebrow threading" in topics and not clarification:
+                if len(topics) > 1:
+                    st.caption("These are separate services. Prices and appointment times apply individually.")
+                for service in topics:
+                    if service == "Eyebrow threading":
+                        render_threading(st)
+                    else:
+                        choices = offers_for(service, positive_request(job))
+                        if choices:
+                            st.markdown("### " + service)
+                            for start in range(0, len(choices), 2):
+                                pair = choices[start:start + 2]
+                                columns = st.columns(2) if len(pair) == 2 else [st.container()]
+                                for col, offer in zip(columns, pair):
+                                    with col:
+                                        show_offer(st, offer, "matched")
+            elif nail_match:
                 render_nail_card(st, job, route)
             elif clarification:
                 st.info(clarification)
