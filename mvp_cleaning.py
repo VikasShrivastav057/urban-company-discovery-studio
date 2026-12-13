@@ -1069,10 +1069,11 @@ def assistant_reply(message, context=None, city="Delhi NCR"):
         return result("I cannot confirm current offers, policies, warranties or live availability. Check the specific official service listing for your address and the terms shown before checkout.", previous, prior_ids, prior_rows)
     # Follow-up questions refer only to the last displayed options, never private history.
     # Restrict to explicit detail/selection language so new service requests still route normally.
-    detail = re.fullmatch(r"(?:please\s+)?(?:how much(?: does (?:it|this|that) cost)?|how long(?: does (?:it|this|that) take)?|how much time|(?:what(?:'s| is| are) |tell me (?:the )?)?(?:the )?(?:price|prices|cost|charges?|duration|time|scope|inclusions|exclusions|details|difference|differences|cheapest|cheaper|lowest price|fastest|quickest|shortest|compare|what is included|what is excluded|what does it include|kitna|kitne|kitna paisa|kitna time|kitna charge|kitna kharcha))(?:\s+(?:please|of it|is it|for this|for that|all|these|them|the options))*[?!. ]*", q)
-    rank = re.fullmatch(r"(?:which (?:one|option|service) is |show(?: me)? (?:the )?|sort by )?(?:the )?(cheapest|cheaper|lowest (?:price|cost)|least expensive|fastest|quickest|shortest(?: duration)?)(?: option| one| first)?[?!. ]*", q)
-    ordinal = re.fullmatch(r"(?:(?:tell me (?:more )?about|show(?: me)?|select|choose|what about|details for|price (?:of|for)|cost (?:of|for)|duration (?:of|for)|how much (?:is|for)|what is included in)\s+)?(?:the\s+)?(?:option\s+([1-5])|([1-5])(?:st|nd|rd|th)?\s*(?:option|one)|(?:the\s+)?(first|second|third|fourth|fifth)(?:\s+(?:option|one))?)[?!. ]*", q)
-    exclude = re.fullmatch(r"(?:show(?: me)? |only )?(?:no add[ -]?ons?|without add[ -]?ons?|standalone(?: services?| options?)?|base (?:services?|options?)|no bundles?)[?!. ]*", q)
+    follow_text = re.sub(r"\s+", " ", raw.casefold().replace("’", "'").replace("–", "-")).strip()
+    detail = re.fullmatch(r"(?:please\s+)?(?:how much(?: does (?:it|this|that) cost)?|how long(?: does (?:it|this|that) take)?|how much time|(?:what(?:'s| is| are) |tell me (?:the )?)?(?:the )?(?:price|prices|cost|charges?|duration|time|scope|inclusions|exclusions|details|difference|differences|cheapest|cheaper|lowest price|fastest|quickest|shortest|compare|what is included|what is excluded|what does it include|kitna|kitne|kitna paisa|kitna time|kitna charge|kitna kharcha))(?:\s+(?:please|of it|is it|for this|for that|all|these|them|the options))*[?!. ]*", follow_text)
+    rank = re.fullmatch(r"(?:which(?: (?:one|option|service))? is |show(?: me)? (?:the )?|sort by )?(?:the )?(cheapest|cheaper|lowest (?:price|cost)|least expensive|fastest|quickest|shortest(?: duration)?)(?: option| one| first)?[?!. ]*", follow_text)
+    ordinal = re.fullmatch(r"(?:(?:tell me (?:more )?about|show(?: me)?|select|choose|what about|details for|price (?:of|for)|cost (?:of|for)|duration (?:of|for)|how much (?:is|for)|what is included in)\s+)?(?:the\s+)?(?:option\s+([1-5])|([1-5])(?:st|nd|rd|th)?\s*(?:option|one)|(?:the\s+)?(first|second|third|fourth|fifth)(?:\s+(?:option|one))?)[?!. ]*", follow_text)
+    exclude = re.fullmatch(r"(?:show(?: me)? |only )?(?:no add[ -]?ons?|without add[ -]?ons?|standalone(?: services?| options?)?|base (?:services?|options?)|no bundles?)[?!. ]*", follow_text)
     if (detail or rank or ordinal or exclude) and (prior_ids or prior_rows):
         ids = [i for i in prior_ids if isinstance(i, int) and 0 <= i < len(OFFERS)]
         rows = list(prior_rows)
@@ -1235,13 +1236,13 @@ def render():
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.7 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.8 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
         if render_demo_checkout(st):
             return
     render_home_hero(st)
     render_service_chat(st, city)
-    st.caption("MVP v2.9.7 · Simulated checkout only · No real booking or payment")
+    st.caption("MVP v2.9.8 · Simulated checkout only · No real booking or payment")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
