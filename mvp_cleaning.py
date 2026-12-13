@@ -986,13 +986,37 @@ def ai_topics(job, category=None):
         return fallback, f"Catalogue matching (AI unavailable: {reason})", ""
 
 
+def change_city():
+    import streamlit as st
+    start_over()
+    close_demo_checkout()
+    st.session_state.pop("india_job", None)
+
+
 def render():
     import streamlit as st
 
     from pathlib import Path
     st.markdown(UC_STYLE, unsafe_allow_html=True)
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="uc-top-chips"><span class="uc-chip">Delhi NCR</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
+    from india_directory import CITIES, browse, matches, national
+    locations = ["Delhi NCR", "All India"] + sorted(set(CITIES) - {"Delhi NCR"}, key=str.casefold)
+    aliases = {"Delhi NCR": "Delhi NCR · Faridabad, Gurugram, Noida, Ghaziabad", "Bangalore":"Bangalore · Bengaluru", "Mumbai":"Mumbai · Navi Mumbai, Thane", "Kolkata":"Kolkata · Calcutta"}
+    city = st.selectbox("Service location", locations, format_func=lambda n: aliases.get(n, n), key="india_location", on_change=change_city)
+    if city == "All India":
+        national(st)
+        return
+    if city != "Delhi NCR":
+        st.markdown("## Find a service in " + city)
+        with st.form("india_query"):
+            request = st.text_input("What do you need?", placeholder="Try AC repair, cleaning or a haircut", max_chars=300)
+            search = st.form_submit_button("Search services", type="primary", use_container_width=True)
+        if search:
+            st.session_state["india_job"] = request.strip()
+        browse(st, city, st.session_state.get("india_job", ""))
+        st.caption("Independent prototype · Public directory snapshot. This view links to Urban Company for local booking. The guided checkout demo is available in Delhi NCR.")
+        return
+    st.caption("Delhi NCR · Guided recommendations and booking preview. Select a location above to browse another area's listings.")
     if st.session_state.get("uc_demo_checkout"):
         @st.dialog("Booking preview", on_dismiss=close_demo_checkout)
         def booking_preview():
@@ -1022,15 +1046,20 @@ def render():
     if submitted or featured_requested:
         st.session_state["service_job"] = query.strip()
         st.session_state["service_revision"] = st.session_state.get("service_revision", 0) + 1
-        if len(query.strip()) >= 3:
+        if len(query.strip()) >= 3 or query.strip().lower() in {"ac", "ro", "tv"}:
             with st.spinner("Checking the service request…"):
-                st.session_state["service_route"] = ai_topics(query.strip(), category)
+                request = query.strip()
+                extra = matches(city, request)
+                if len(request) >= 3 and extra and not detect_topics(request) and not nail_request(request) and not MEDICAL_REQUEST.search(request) and not account_action(request) and not declines_request(request) and not unsupported_massage_area(request) and not category and not has(request.casefold(), r"\b(?:cleaning|clean|safai|massage|spa)\b"):
+                    st.session_state["service_route"] = ([], "Local directory", "")
+                else:
+                    st.session_state["service_route"] = ai_topics(request, category)
                 st.session_state["uc_result_category"] = category
         else:
             st.session_state["service_route"] = ([], "", "")
 
     job = st.session_state.get("service_job")
-    if (submitted or featured_requested) and (not job or len(job) < 3):
+    if (submitted or featured_requested) and (not job or (len(job) < 3 and job.lower() not in {"ac", "ro", "tv"})):
         st.warning("Enter a short description of what you need.")
     elif job:
         if MEDICAL_REQUEST.search(job):
@@ -1044,13 +1073,17 @@ def render():
             topics, route, clarification = st.session_state.get("service_route", (detect_topics(job), "Catalogue matching", ""))
             from html import escape
             nail_match = bool(clarification and route == nail_request(positive_request(job)))
-            if topics and not clarification:
+            if route == "Local directory":
+                st.markdown("### Local service options")
+            elif topics and not clarification:
                 st.markdown(f'<div class="mc-heading"><div><small>Service matches</small><h2>{escape(job)}</h2></div></div>', unsafe_allow_html=True)
                 if "unavailable" in route or "related" in route:
                     st.caption(route)
             elif not nail_match:
                 st.markdown(f'<div class="uc-result-banner"><span class="uc-status">{escape(st.session_state.get("uc_result_category") or "ALL SERVICES")} · SERVICE GUIDE</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
-            if "Eyebrow threading" in topics and not clarification:
+            if route == "Local directory":
+                browse(st, city, job, key="suggested")
+            elif "Eyebrow threading" in topics and not clarification:
                 if len(topics) > 1:
                     st.caption("These are separate services. Prices and appointment times apply individually.")
                 for service in topics:
@@ -1092,7 +1125,7 @@ def render():
                         for offer in offers_for(alternative, job):
                             show_offer(st, offer, "back_alternative")
                 else:
-                    st.info("No verified package matched that request. Try adding the job or the item you need help with.")
+                    browse(st, city, job, key="fallback")
                 st.link_button("Browse relevant Urban Company listings", SOURCES[CATEGORY_SOURCES[category]] if category else source_hint(job))
             else:
                 revision = st.session_state["service_revision"]
@@ -1126,6 +1159,8 @@ def render():
                 else:
                     st.caption("Dec 2026 catalogue snapshot. Prices are in INR. Service duration is different from appointment availability. Use the official listing to check current totals and slots.")
 
+    with st.expander("Browse the expanded Delhi NCR directory"):
+        browse(st, city, key="delhi")
     with st.expander("Explore service categories", expanded=not bool(st.session_state.get("service_job"))):
         st.caption("Choose a category, then tell the AI what you actually need. You can also search across all services.")
         st.button(("✓ " if category == "Carpentry & painting" else "") + "Carpentry & painting", key="category_carpentry_painting", on_click=set_category, args=("Carpentry & painting",), use_container_width=True, type="primary" if category == "Carpentry & painting" else "secondary")
