@@ -65,11 +65,17 @@ def unsupported_massage_area(text):
     return has(text, MASSAGE_MENTION) and has(text, r"\b(?:biceps?|triceps?|forearms?|arms?|elbows?|wrists?|hands?|palms?|chest|pectoral\w*|legs?|thighs?|calf|calves|knees?|hips?|hamstrings?|quads?|quadriceps|glutes?)\b")
 
 
+def upper_body_request(text):
+    return has(text, MASSAGE_MENTION) and has(text, r"\bupper[\s-]*body\b")
+
+
 def massage_topics(text):
     if not has(text, MASSAGE_MENTION):
         return []
     if unsupported_massage_area(text) or has(text, r"\b(?:prenatal|postnatal|pregnan\w*)\b"):
         return []
+    if upper_body_request(text):
+        return ["Shoulder massage", "Back massage"]
     if has(text, r"\b(?:upper[-\s]*back|lower[-\s]*back|back)\b") and not has(text, r"\b(?:shoulders?|neck)\b"):
         return ["Back massage"]
     if has(text, r"\b(shoulders?|neck|kandhe?|gardan)\b|कंध|गर्दन"):
@@ -900,6 +906,8 @@ def ai_topics(job, category=None):
         return [], "Catalogue scope check: no exact targeted massage listing", ""
     if "Eyebrow threading" in fallback or (fallback == ["Haircut"] and re.fullmatch(r"(?:hair ?cut)(?: for (?:men|women))?", phrase)):
         return fallback, "Salon catalogue", ""
+    if upper_body_request(job) and set(fallback) == {"Shoulder massage", "Back massage"}:
+        return fallback, "Related upper-body services", ""
     if generic_pest(job) and not fallback:
         return [], "Clarification needed", "Which pest are you dealing with? For example, cockroaches or another pest. We will only show a documented match."
     if has(job, r"\b(?:ac|a/c|air conditioner)\s+(?:service|servicing)\s*[.!?]?\s*$") and not has(job, r"\b(?:routine|maintenance|clean\w*|foam|jet|repair|fault|cool\w*)\b"):
@@ -968,7 +976,9 @@ def ai_topics(job, category=None):
                 return fallback, "AI found no exact match; related catalogue options only", ""
             return [], "AI: no suitable verified option", ""
         if action == "clarify":
-            return [], "AI: clarification needed", CATEGORY_QUESTIONS.get(category, "Please describe the exact item and task, and whether it is routine maintenance or a fault.")
+            if has(job, MASSAGE_MENTION):
+                return [], "Massage preferences", "Which area would you like the massage to focus on? Try back, head and shoulders, or full body."
+            return [], "AI: clarification needed", CATEGORY_QUESTIONS.get(category, "Which service do you need? Include the item or area and what you want done.")
         if action != "lookup" or not isinstance(raw, list) or not isinstance(quote, str) or not quote.strip() or quote.casefold() not in clean.casefold():
             raise ValueError("Invalid grounded routing response")
         valid = list(dict.fromkeys(t for t in raw if isinstance(t, str) and t in permitted))
@@ -1083,6 +1093,30 @@ def render():
                 st.markdown(f'<div class="uc-result-banner"><span class="uc-status">{escape(st.session_state.get("uc_result_category") or "ALL SERVICES")} · SERVICE GUIDE</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
             if route == "Local directory":
                 browse(st, city, job, key="suggested")
+            elif route == "Related upper-body services":
+                st.caption("These services focus on different areas. No single full upper-body package is confirmed.")
+                for service, label in [("Shoulder massage", "Head, neck and shoulders"), ("Back massage", "Back")]:
+                    options = offers_for(service, positive_request(job))
+                    if service == "Back massage" and not has(job, r"\b(?:men|male|husband|man)\b"):
+                        from india_directory import inventory, listing
+                        women_back = next((row for row in inventory("Delhi NCR") if row[:2] == ("Spa for women", "Back relief massage")), None)
+                    else:
+                        women_back = None
+                    if not options and not women_back:
+                        continue
+                    st.markdown("### " + label)
+                    options = sorted(options, key=lambda item: item.extra == "Add-on")
+                    if any(o.extra == "Add-on" for o in options):
+                        st.caption("Add-ons may require a base service. Their price covers only the extra time.")
+                    for start in range(0, len(options), 2):
+                        pair = options[start:start+2]
+                        cols = st.columns(2) if len(pair) == 2 else [st.container()]
+                        for col, offer in zip(cols, pair):
+                            with col:
+                                show_offer(st, offer, "matched")
+                    if women_back:
+                        st.caption("The women’s back service covers the lower back, spine and shoulder blades.")
+                        listing(st, women_back, "Delhi NCR")
             elif "Eyebrow threading" in topics and not clarification:
                 if len(topics) > 1:
                     st.caption("These are separate services. Prices and appointment times apply individually.")
