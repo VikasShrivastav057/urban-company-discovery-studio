@@ -283,6 +283,12 @@ def inventory(city):
         seen.add(name.lower())
         yield (group(name),name,price,time,slug)
 
+def upper_body_search(query):
+    return bool(re.search(r"\bupper[\s-]*body\b", query, re.I) and re.search(r"\b(?:massage|malish|spa)\b", query, re.I))
+
+def upper_body_listing(name):
+    return bool(re.search(r"\b(?:shoulders?|neck|back)\b", name, re.I) and "massage" in name.lower())
+
 def matches(city,query="",category="All categories"):
     q=words(query)
     if query.strip() and not q:
@@ -291,6 +297,10 @@ def matches(city,query="",category="All categories"):
     for row in inventory(city):
         cat,name=row[:2]
         if category!="All categories" and cat!=category:
+            continue
+        if upper_body_search(query):
+            if upper_body_listing(name):
+                ranked.append((1,row))
             continue
         phrase=(cat+" "+name).lower()
         tokens=words(phrase)
@@ -358,7 +368,11 @@ def national(st):
     names = sorted(index)
     if search.strip():
         terms = words(search)
-        names = [name for name in names if terms and terms <= words(name)]
+        if upper_body_search(search):
+            names = [name for name in names if upper_body_listing(name)]
+            st.caption("Related back, neck and shoulder services. Check the areas covered before selecting.")
+        else:
+            names = [name for name in names if terms and terms <= words(name)]
     if not names:
         st.info("Try fewer words or choose a local directory above.")
         st.link_button("Search Urban Company", ROOT)
