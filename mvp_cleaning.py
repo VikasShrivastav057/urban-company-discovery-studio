@@ -1064,16 +1064,42 @@ def assistant_reply(message, context=None, city="Delhi NCR"):
     if has(q, r"\b(?:previous booking|book again|past service|repeat booking|same service again)\b"):
         return result("Open Previous bookings on the main page to enter a completed service, view the same package or customize it. I cannot retrieve your account history.", previous, prior_ids, prior_rows)
     if has(q, r"\b(?:what (?:services|can you)|which services|all services|service categories|available services)\b"):
-        return result("Browse cleaning, pest control, beauty and wellness, AC and appliance repair, electricians, plumbers, carpenters, painting, and other local listings. Choose your city, then describe your specific need. The guided catalogue covers 83 options; the India directory is broader.")
+        return result("Browse cleaning, pest control, beauty and wellness, AC and appliance repair, electricians, plumbers, carpenters, painting, and other local listings. Choose your city, then describe your specific need. The guided catalogue contains recorded packages; the India directory is broader.")
     if has(q, r"\b(?:warranty|guarantee|cancellation policy|refund policy|discount|coupon|membership|offer code|available today|available tomorrow|live slots|real time)\b"):
         return result("I cannot confirm current offers, policies, warranties or live availability. Check the specific official service listing for your address and the terms shown before checkout.", previous, prior_ids, prior_rows)
-    # Follow-up questions refer only to the last displayed options, never inferred private history.
-    follow = re.fullmatch(r"(?:what (?:is|are) (?:the )?|tell me (?:the |about )?|how much(?: does it cost)?|how long(?: does it take)?|(?:price|cost|charge|charges|duration|time|scope|inclusions|exclusions|details|compare|difference|cheapest|cheaper|which is cheaper|what is included|what is excluded|kitna|kitne|kitna paisa|kitna time)(?: please| of it| is it)?)[?!. ]*", q)
-    if follow and (prior_ids or prior_rows):
-        ids = prior_ids
-        if has(q, r"\b(?:cheap\w*)\b") and ids:
-            ids = sorted(ids, key=lambda i: OFFERS[i].charge)
-        return result("Here are the previously shown options with their recorded scope, charges and duration. Compare only like-for-like services; add-ons are not complete booking totals.", previous, ids, prior_rows)
+    # Follow-up questions refer only to the last displayed options, never private history.
+    # Restrict to explicit detail/selection language so new service requests still route normally.
+    detail = re.fullmatch(r"(?:please\s+)?(?:how much(?: does (?:it|this|that) cost)?|how long(?: does (?:it|this|that) take)?|how much time|(?:what(?:'s| is| are) |tell me (?:the )?)?(?:the )?(?:price|prices|cost|charges?|duration|time|scope|inclusions|exclusions|details|difference|differences|cheapest|cheaper|lowest price|fastest|quickest|shortest|compare|what is included|what is excluded|what does it include|kitna|kitne|kitna paisa|kitna time|kitna charge|kitna kharcha))(?:\s+(?:please|of it|is it|for this|for that|all|these|them|the options))*[?!. ]*", q)
+    rank = re.fullmatch(r"(?:which (?:one|option|service) is |show(?: me)? (?:the )?|sort by )?(?:the )?(cheapest|cheaper|lowest (?:price|cost)|least expensive|fastest|quickest|shortest(?: duration)?)(?: option| one| first)?[?!. ]*", q)
+    ordinal = re.fullmatch(r"(?:(?:tell me (?:more )?about|show(?: me)?|select|choose|what about|details for|price (?:of|for)|cost (?:of|for)|duration (?:of|for)|how much (?:is|for)|what is included in)\s+)?(?:the\s+)?(?:option\s+([1-5])|([1-5])(?:st|nd|rd|th)?\s*(?:option|one)|(?:the\s+)?(first|second|third|fourth|fifth)(?:\s+(?:option|one))?)[?!. ]*", q)
+    exclude = re.fullmatch(r"(?:show(?: me)? |only )?(?:no add[ -]?ons?|without add[ -]?ons?|standalone(?: services?| options?)?|base (?:services?|options?)|no bundles?)[?!. ]*", q)
+    if (detail or rank or ordinal or exclude) and (prior_ids or prior_rows):
+        ids = [i for i in prior_ids if isinstance(i, int) and 0 <= i < len(OFFERS)]
+        rows = list(prior_rows)
+        if ordinal:
+            number = ordinal.group(1) or ordinal.group(2)
+            index = int(number) - 1 if number else ("first","second","third","fourth","fifth").index(ordinal.group(3))
+            if index >= len(ids) + len(rows):
+                return result("That option number is not in the last results. Please choose one of the displayed options.", previous, ids, rows)
+            if index < len(ids):
+                return result("Here are the selected option's recorded details. Check its official listing before choosing.", previous, [ids[index]])
+            return result("Here is the selected directory listing. Confirm package details on Urban Company.", previous, rows=[rows[index-len(ids)]])
+        if exclude and ids:
+            filtered = [i for i in ids if OFFERS[i].extra not in {"Add-on", "Bundle"}]
+            if not filtered:
+                return result("None of the last guided options is documented as a standalone package without add-ons or bundles. I will not suggest an unrelated paid service.", previous, ids, rows)
+            return result("These are the standalone options from the last results. Verify scope and final charges on the official listing.", previous, filtered)
+        if rank and ids:
+            if has(q, r"\b(?:fastest|quickest|shortest)\b"):
+                ids = sorted(ids, key=lambda i: (OFFERS[i].extra == "Add-on", OFFERS[i].minutes is None, OFFERS[i].minutes or 0))
+                explanation = "Sorted by recorded duration, with add-ons separated at the end. Service time is not appointment availability."
+            else:
+                ids = sorted(ids, key=lambda i: (OFFERS[i].extra == "Add-on", OFFERS[i].charge))
+                explanation = "Sorted by listed charge, with add-ons separated at the end. Starting prices and inspection fees are not necessarily final totals."
+            return result(explanation, previous, ids, rows)
+        return result("Here are the previously shown options with their recorded scope, charges and duration. Compare only like-for-like services; add-ons are not complete booking totals.", previous, ids, rows)
+    if detail or rank or ordinal or exclude:
+        return result("Tell me which service you want to explore first. Then I can explain its recorded charges, duration and inclusions.", previous, prior_ids, prior_rows, context.get("pending", ""))
     if context.get("pending") == "ac":
         if has(q, r"\b(?:not cooling|repair|broken|fault|not working|leak\w*)\b"):
             q = "ac repair " + q
@@ -1127,14 +1153,14 @@ def render_service_chat(st, city):
     from india_directory import ROOT
     key = "uc_chat_history_" + city
     ctx_key = "uc_chat_context_" + city
-    with st.expander("💬 Ask UC Service Assistant", expanded=st.session_state.get("uc_chat_open_" + city, False)):
-        st.caption("Independent demo · Service questions, prices, scope and comparisons · No account access")
+    with st.expander("💬 Ask UC Service Assistant", expanded=st.session_state.get("uc_chat_open_" + city, True)):
+        st.caption("Describe your problem in your own words, then ask follow-up questions about price, duration, inclusions or the options shown. Independent demo · No account access.")
         history = st.session_state.setdefault(key, [])
         if st.button("Clear chat", key="uc_chat_clear_" + city):
             history.clear()
             st.session_state.pop(ctx_key, None)
         with st.form("uc_chat_form_" + city, clear_on_submit=True):
-            message = st.text_input("Ask a question", placeholder="AC service, kitna charge? Or describe your need", max_chars=300)
+            message = st.text_input("Ask a question", placeholder="e.g. My AC is not cooling, or compare the first two options", max_chars=500)
             send = st.form_submit_button("Send", type="primary", use_container_width=True)
         if send and message.strip():
             st.session_state["uc_chat_open_" + city] = True
@@ -1148,7 +1174,7 @@ def render_service_chat(st, city):
             del history[:-6]
             st.session_state[ctx_key] = answer
         if not history:
-            st.info("Ask about a service, its cost, duration, inclusions or exclusions. You can ask a follow-up question.")
+            st.info("Hi! What service do you need? Try ‘washing machine not spinning’, ‘shoulder massage’, or ‘ghar ki safai’. After results, ask ‘how much?’, ‘which is fastest?’, ‘option 2’, or ‘no add-ons’.")
         for j, (question, answer) in enumerate(history):
             with st.chat_message("user"):
                 st.text(question)
@@ -1157,10 +1183,10 @@ def render_service_chat(st, city):
                 # Keep previous turns compact; full cards only for the latest answer.
                 if j != len(history) - 1:
                     continue
-                for i in answer["offers"]:
+                for position, i in enumerate(answer["offers"], 1):
                     offer = OFFERS[i]
                     with st.container(border=True):
-                        st.markdown("**" + offer.name + "**")
+                        st.markdown(f"**{position}. {offer.name}**")
                         st.write(f"{offer.basis}: ₹{offer.charge:,} · {duration(offer.minutes)}")
                         st.write("Included: " + offer.scope)
                         st.caption("Check / exclusions: " + offer.check)
@@ -1170,7 +1196,7 @@ def render_service_chat(st, city):
                         st.button("Continue to booking preview", key=f"uc_chat_preview_{i}", on_click=open_demo_checkout, args=(i,), use_container_width=True)
                 for i, row in enumerate(answer["rows"]):
                     cat, name, price, time, slug = row
-                    st.markdown("**" + name + "**")
+                    st.markdown(f"**{len(answer['offers']) + i + 1}. {name}**")
                     st.write((price or "Price not recorded") + " · " + (time or "Duration not recorded"))
                     st.caption("Scope and availability unconfirmed; check official listing.")
                     st.link_button("Official listing: " + name, ROOT + slug, use_container_width=True)
@@ -1209,13 +1235,13 @@ def render():
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.6 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.7 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
         if render_demo_checkout(st):
             return
     render_home_hero(st)
     render_service_chat(st, city)
-    st.caption("MVP v2.9.6 · Simulated checkout only · No real booking or payment")
+    st.caption("MVP v2.9.7 · Simulated checkout only · No real booking or payment")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
