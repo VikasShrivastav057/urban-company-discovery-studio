@@ -74,6 +74,24 @@ class Regression(unittest.TestCase):
         close_demo_checkout()
         self.assertNotIn("uc_demo_checkout", st.session_state)
 
+    def test_chat(self):
+        from mvp_cleaning import assistant_reply
+        first = assistant_reply("AC service")
+        self.assertEqual(first["pending"], "ac")
+        second = assistant_reply("not cooling", first)
+        self.assertTrue(second["offers"])
+        self.assertTrue(all(OFFERS[i].topic == "AC diagnosis" for i in second["offers"]))
+        price = assistant_reply("price", second)
+        self.assertEqual(price["offers"], second["offers"])
+        for q in ("car repair", "no service needed", "cancel my booking", "shoulder pain"):
+            with self.subTest(q=q):
+                answer = assistant_reply(q, second)
+                self.assertFalse(answer["offers"])
+                self.assertFalse(answer["rows"])
+        self.assertEqual(assistant_reply("machine not working")["pending"], "machine")
+        self.assertTrue(assistant_reply("washing machine", {"pending":"machine"})["offers"])
+        self.assertTrue(assistant_reply("AC repair", city="All India")["text"].startswith("Choose"))
+
     def test_compare_limit(self):
         self.assertGreaterEqual(len(OFFERS), 4)
         for index in range(4):
