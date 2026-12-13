@@ -313,7 +313,7 @@ def compare_offers(st, offers):
         with col:
             st.markdown(f'<div class="uc-compare"><div class="uc-offer-tag">{escape(o.extra or "Standard listing")}</div><h4>{escape(o.name)}</h4><small>{escape(o.basis)}</small><div class="uc-compare-price">₹{o.charge:,}</div><p>{escape(duration(o.minutes))}</p><hr><b>Included</b><p>{escape(o.scope)}</p><b>Check before choosing</b><p>{escape(o.check)}</p></div>', unsafe_allow_html=True)
             st.markdown(f'<a class="uc-official-link" href="{escape(SOURCES[o.source], quote=True)}" target="_blank" rel="noopener noreferrer">Official details ↗</a>', unsafe_allow_html=True)
-            st.button("Continue to booking preview →", key=f"uc_checkout_compare_{OFFERS.index(o)}", on_click=open_demo_checkout, args=(OFFERS.index(o),), use_container_width=True)
+            st.button("Continue to booking preview", key=f"uc_checkout_compare_{OFFERS.index(o)}", on_click=open_demo_checkout, args=(OFFERS.index(o),), use_container_width=True)
     st.caption("Compare like-for-like scope. Add-ons and check-up charges are not total service prices.")
 
 
@@ -347,19 +347,17 @@ def render_demo_checkout(st):
         return False
     offer = OFFERS[index]
     step = checkout.get("step", 1)
-    st.warning("Demo checkout · No real booking, slot reservation or payment. Do not enter personal or payment details.")
+    st.caption("Demo only. No booking or payment will be made.")
     st.caption(f"Step {step} of 3 · Review service → Preferred schedule → Payment preview")
     st.progress(step / 3)
     st.button("← Back to service results", key="uc_checkout_exit", on_click=close_demo_checkout)
     with st.container(border=True):
         st.markdown("### " + ("Review your service" if step == 1 else "Choose a preferred schedule" if step == 2 else "Payment preview"))
         st.write(offer.name)
-        a, b = st.columns(2)
-        a.metric(offer.basis, f"₹{offer.charge:,}")
-        b.write("**Service duration**")
-        b.write(duration(offer.minutes))
-        st.write("**Scope:** " + offer.scope)
-        st.info(offer.check)
+        st.write(f"**{offer.basis} ₹{offer.charge:,}** · {duration(offer.minutes)}")
+        if step == 1:
+            st.write("**Scope:** " + offer.scope)
+            st.info(offer.check)
         if offer.extra:
             st.caption("Package type: " + offer.extra + ". Confirm any required base service or extra work on the official listing.")
         if step == 1:
@@ -424,7 +422,7 @@ def show_offer(st, offer, context="result"):
         a, b = st.columns([3, 2])
         a.markdown(f'<a class="uc-official-link" href="{escape(SOURCES[offer.source], quote=True)}" target="_blank" rel="noopener noreferrer">View official service ↗</a>', unsafe_allow_html=True)
         b.button("✓ Saved" if saved else "+ Compare", key=f"uc_save_{context}_{index}", on_click=toggle_saved, args=(index,), disabled=not saved and len(saved_ids(st)) >= 3, use_container_width=True)
-        st.button("Continue to booking preview →", key=f"uc_checkout_{context}_{index}", on_click=open_demo_checkout, args=(index,), type="primary", use_container_width=True)
+        st.button("Continue to booking preview", key=f"uc_checkout_{context}_{index}", on_click=open_demo_checkout, args=(index,), type="primary", use_container_width=True)
 
 
 UC_STYLE = """
@@ -446,7 +444,7 @@ UC_STYLE = """
 .mc-note span{color:#6234a7;font-weight:bold}
 [class*="st-key-matchcard_"] .uc-official-link{background:#6033ac!important;color:white!important;border-color:#6033ac!important;min-height:44px;box-sizing:border-box}
 [class*="st-key-matchcard_"] .uc-official-link:hover{background:#482481!important}
-[class*="st-key-matchcard_"] button{min-height:44px;color:#562796!important;border-color:#d5c4f0!important}
+[class*="st-key-matchcard_"] button[kind="secondary"]{min-height:44px;color:#562796!important;border-color:#d5c4f0!important}
 @media(max-width:640px){.mc-scope{min-height:0}.mc-facts>div{padding:0 9px}}
 
 [data-testid="stAppViewContainer"] {background:#f7f7f8;color:#17171c;}
@@ -517,6 +515,23 @@ UC_STYLE = """
 .uc-art-label{position:absolute;z-index:1;right:15px;bottom:14px;color:#fff;background:#211438b8;font-size:9px;letter-spacing:1.2px;font-weight:750;padding:8px 10px;border-radius:8px;}
 #uc-find-service{scroll-margin-top:65px;}
 @media(max-width:640px){.uc-main-hero{grid-template-columns:1fr;border-radius:16px;}.uc-main-hero-copy{padding:23px 19px;}.uc-main-hero h1{font-size:36px!important;}.uc-main-hero p{font-size:14px!important;}.uc-main-hero-art{min-height:145px;}.uc-art-label{font-size:8px;}}
+[class*="st-key-uc_checkout_"] button[kind="primary"],
+[class*="st-key-uc_checkout_matched_"] button,
+[class*="st-key-uc_checkout_compare_"] button{
+  min-height:48px!important;height:auto!important;padding:12px 14px!important;
+  color:#fff!important;background:#5727a6!important;border:1px solid #5727a6!important;
+  white-space:normal!important;touch-action:manipulation;
+}
+[class*="st-key-uc_checkout_"] button[kind="primary"] p,
+[class*="st-key-uc_checkout_matched_"] button p,
+[class*="st-key-uc_checkout_compare_"] button p{
+  color:white!important;font-weight:650!important;line-height:1.35!important;white-space:normal!important;
+}
+@media(max-width:768px){
+  header[data-testid="stHeader"]{display:none!important}
+  [data-testid="stMainBlockContainer"]{padding-top:calc(14px + env(safe-area-inset-top))!important;padding-bottom:calc(5rem + env(safe-area-inset-bottom))!important}
+  [data-testid="stDialog"] [role="dialog"]{max-width:calc(100vw - 24px)!important;max-height:86dvh!important;overflow-y:auto;overscroll-behavior:contain}
+}
 </style>
 """
 
@@ -886,8 +901,12 @@ def render():
     st.markdown(UC_STYLE, unsafe_allow_html=True)
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
     st.markdown(f'<div class="uc-top-chips"><span class="uc-chip">Delhi NCR</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
-    if render_demo_checkout(st):
-        return
+    if st.session_state.get("uc_demo_checkout"):
+        @st.dialog("Booking preview", on_dismiss=close_demo_checkout)
+        def booking_preview():
+            if not render_demo_checkout(st):
+                st.rerun()
+        booking_preview()
     render_home_hero(st)
     render_featured(st)
     st.caption("MVP v2.9.2 · Simulated checkout only · No real booking or payment")
