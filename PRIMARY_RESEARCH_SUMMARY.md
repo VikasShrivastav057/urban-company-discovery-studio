@@ -75,3 +75,12 @@ Iteration backlog: P0 reproduce and fix washing-machine repair routing/catalogue
 
 ### Post-fix technical retest
 The researcher reported the issues fixed. Independent public browser retest: [run evidence](https://agent.tinyfish.ai/runs/5d99e4fd-3edf-4ece-a006-c4c99ff19aab). All three original queries returned relevant options: washing machine check-up (₹199, 1 hour, inspection only; repairs/parts quoted separately), haircut (men ₹259/30 min, women ₹549/45 min, scope/exclusions displayed), home cleaning (furnished ₹3,899/3h45m; unfurnished ₹3,599/3h, scope and refinement dropdown displayed). Source links and compare controls were present; source destinations/prices were not independently verified, and compare controls were not clicked in this run. This is 3/3 technical query success, not a new human test or a measured improvement in retention. The original reported user success remains 2/3. Post-fix human retest and third strict target-eligible real-task confirmation remain outstanding.
+
+### Post-fix customer retest — researcher-reported
+| Participant | Retest result | Satisfaction / residual feedback |
+|---|---|---|
+| C6 — haircut | Service details improved | Yes, satisfied; fuller details expected on the actual website |
+| C7 — washing machine repair | Correct recommendation received within a few seconds (not formally timed) | Yes, satisfied |
+| C8 — home cleaning | Service details improved | Wants fuller details on actual website; satisfaction not explicitly answered |
+
+The original failed repair task was reported resolved by C7; C6 and C8 reported improved details. Two explicitly satisfied; C8 gave qualified feedback rather than an explicit satisfaction rating. Do not infer 3/3 customer satisfaction, measured speed or repeat-booking lift. Earlier independent technical query retest was 3/3. The researcher supplied these results; no independent observation or confirmation of C8's strict target fit. Remaining recommendation: retain concise scope in MVP and link to the official listing for full details, final price and availability. This supersedes the earlier pending human retest status.
