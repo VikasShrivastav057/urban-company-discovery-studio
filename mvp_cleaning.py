@@ -13,7 +13,7 @@ MEDICAL_REQUEST = re.compile(
     r"\b(physio(?:therapy|therapist)?|injur(?:y|ed|ies)|fracture|dislocation|"
     r"numb(?:ness)?|tingl(?:e|ing)|pins and needles|arm weakness|weak arm|"
     r"sharp pain|severe pain|(?:upper[-\s]*back|lower[-\s]*back|back|neck|shoulders?|spine|arms?|biceps?|triceps?|forearms?|elbows?|wrists?|knees?|legs?)\s*(?:pain|ache|aches|hurts|soreness)|"
-    r"(?:pain|ache|soreness)\s+(?:in|around|near)\s+(?:my\s+|the\s+)?(?:upper\s*back|lower\s*back|back|neck|shoulders?|spine|arms?|biceps?|triceps?|forearms?|elbows?|wrists?|knees?|legs?)|"
+    r"(?:pain|ache|soreness)\s+(?:in|around|near)\s+(?:my\s+|the\s+)?(?:upper[-\s]*back|lower[-\s]*back|back|neck|shoulders?|spine|arms?|biceps?|triceps?|forearms?|elbows?|wrists?|knees?|legs?)|"
     r"after (?:a |my )?(?:fall|accident|surgery))\b",
     re.I,
 )
@@ -52,7 +52,7 @@ def declines_request(text):
 
 def account_action(text):
     return bool(ACCOUNT_REQUEST.search(text) or re.match(
-        r"^\s*(?:please\s+)?(?:book|schedule|reserve)\s+(?:me\s+)?(?:a|an|the|my)\s+", text, re.I))
+        r"^\s*(?:please\s+)?(?:book|schedule|reserve)\s+(?:me\s+)?(?:(?:a|an|the|my)\s+)?\S+", text, re.I))
 
 
 def generic_pest(text):
@@ -312,7 +312,7 @@ def compare_offers(st, offers):
     for col, o in zip(cols, offers):
         with col:
             st.markdown(f'<div class="uc-compare"><div class="uc-offer-tag">{escape(o.extra or "Standard listing")}</div><h4>{escape(o.name)}</h4><small>{escape(o.basis)}</small><div class="uc-compare-price">₹{o.charge:,}</div><p>{escape(duration(o.minutes))}</p><hr><b>Included</b><p>{escape(o.scope)}</p><b>Check before choosing</b><p>{escape(o.check)}</p></div>', unsafe_allow_html=True)
-            st.link_button("Official details ↗", SOURCES[o.source], use_container_width=True)
+            st.markdown(f'<a class="uc-official-link" href="{escape(SOURCES[o.source], quote=True)}" target="_blank" rel="noopener noreferrer">Official details ↗</a>', unsafe_allow_html=True)
     st.caption("Compare like-for-like scope. Add-ons and check-up charges are not total service prices.")
 
 
@@ -427,6 +427,7 @@ CATEGORY_TOPICS = {
     "Appliances": ("Washing machine check-up", "Washing machine cleaning", "Refrigerator check-up", "RO repair", "RO filter check", "RO installation", "RO uninstallation", "Geyser installation", "Geyser uninstallation", "Microwave repair", "TV repair", "TV installation"),
     "Plumbing & electrical": ("Basin blockage", "Basin leak", "Switch or socket", "Tap repair", "Tap installation", "Plumbing consultation", "Fan repair", "Fan installation", "Fan regulator replacement", "Light installation", "Light repair"),
     "Pest control": ("Cockroach treatment", "Ant treatment", "Termite treatment"),
+    "Carpentry & painting": ("Door repair", "Shelf installation", "Mirror installation", "Painting consultation", "Waterproofing consultation"),
 }
 
 CATEGORY_QUESTIONS = {
@@ -436,9 +437,10 @@ CATEGORY_QUESTIONS = {
     "Appliances": "Which appliance is involved, and is it a fault, maintenance, installation or removal? Mention the type or model if known.",
     "Plumbing & electrical": "Which fixture needs help? Describe the problem or installation and the number of fittings.",
     "Pest control": "Which pest is present, where is it located, and how large is the affected area?",
+    "Carpentry & painting": "Describe the repair, installation, painting or waterproofing work you need. Mention the item or surface and relevant size.",
 }
 
-CATEGORY_SOURCES = {"Salon & spa": "overview", "AC & repair": "ac", "Home cleaning": "home", "Appliances": "overview", "Plumbing & electrical": "overview", "Pest control": "pest"}
+CATEGORY_SOURCES = {"Salon & spa": "overview", "AC & repair": "ac", "Home cleaning": "home", "Appliances": "overview", "Plumbing & electrical": "overview", "Pest control": "pest", "Carpentry & painting": "overview"}
 
 
 def allowed_topics(category=None):
@@ -564,7 +566,7 @@ def render_featured(st):
                     with right:
                         st.markdown(f'<div class="uc-feature-cat">{escape(category)}</div><div class="uc-slide-title">{escape(offer.name)}</div><div class="uc-feature-price">{escape(offer.basis)} <strong>₹{offer.charge:,}</strong></div><div class="uc-feature-duration">{escape(duration(offer.minutes))}</div>', unsafe_allow_html=True)
                         st.caption(offer.check)
-                        if st.button("Ask AI about this service", key="uc_carousel_ask", use_container_width=True, type="primary"):
+                        if st.button("Ask AI about this service", key=f"uc_carousel_ask_{position}", use_container_width=True, type="primary"):
                             choose_featured(category, request)
                             st.rerun()
                         st.markdown(f'<a class="uc-official-link uc-book-link" href="{escape(SOURCES[offer.source], quote=True)}" target="_blank" rel="noopener noreferrer">View on Urban Company ↗</a>', unsafe_allow_html=True)
@@ -755,7 +757,7 @@ def render():
     st.markdown(f'<div class="uc-top-chips"><span class="uc-chip">Delhi NCR</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
     render_home_hero(st)
     render_featured(st)
-    st.caption("MVP v2.9 · No bookings or account actions · No obligation to buy")
+    st.caption("MVP v2.9.1 · No bookings or account actions · No obligation to buy")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
@@ -763,6 +765,7 @@ def render():
         category = None
     with st.expander("Explore service categories", expanded=not bool(st.session_state.get("service_job"))):
         st.caption("Choose a category, then tell the AI what you actually need. You can also search across all services.")
+        st.button(("✓ " if category == "Carpentry & painting" else "") + "Carpentry & painting", key="category_carpentry_painting", on_click=set_category, args=("Carpentry & painting",), use_container_width=True, type="primary" if category == "Carpentry & painting" else "secondary")
         assets = Path(__file__).resolve().parent / "assets"
         for start in range(0, len(CATEGORY_CARDS), 3):
             cols = st.columns(3)
