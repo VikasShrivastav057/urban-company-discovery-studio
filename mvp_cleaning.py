@@ -2,7 +2,7 @@
 
 import re
 
-from service_language import clarify
+from service_language import clarify, normalize
 from service_catalogue import HOME, OFFERS, SOURCES
 
 
@@ -47,6 +47,8 @@ def positive_request(text):
 
 def declines_request(text):
     text = positive_request(text)
+    if has(text, r"\b(?:koi|kuch)\s+(?:service\s+)?(?:nahi|nhi)\s+(?:chahiye|chaiye)\b|\b(?:service|cleaning|safai|massage)\s+(?:nahi|nhi)\s+(?:chahiye|chaiye)\b|नहीं चाहिए"):
+        return True
     return bool(NO_SERVICE.search(text) or re.fullmatch(r"\s*no (?:massage|haircut|cleaning|repair|service)(?: needed)?[.! ]*",text,re.I) or re.match(
         r"^\s*(?:i\s+)?(?:do not|don't|dont)\s+(?:need|want)\b", text, re.I))
 
@@ -360,6 +362,18 @@ def close_demo_checkout():
     st.session_state.pop("uc_checkout_period", None)
 
 
+def save_demo_schedule():
+    """Persist demo preferences in a callback before the next render."""
+    import streamlit as st
+    from datetime import date
+    checkout = st.session_state.get("uc_demo_checkout")
+    if checkout:
+        value = st.session_state.get("uc_checkout_day")
+        checkout["date"] = value if isinstance(value, date) else date.today()
+        checkout["period"] = st.session_state.get("uc_checkout_period", "Flexible")
+        checkout["step"] = 3
+
+
 def demo_checkout_step(step):
     import streamlit as st
     checkout = st.session_state.get("uc_demo_checkout")
@@ -382,7 +396,7 @@ def render_demo_checkout(st):
     st.caption(f"Step {step} of 3 · Review service → Preferred schedule → Payment preview")
     st.progress(step / 3)
     st.button("← Back to service results", key="uc_checkout_exit", on_click=close_demo_checkout)
-    with st.container(border=True):
+    with st.container(border=True, key=f"uc_preview_step_{step}"):
         st.markdown("### " + ("Review your service" if step == 1 else "Choose a preferred schedule" if step == 2 else "Payment preview"))
         st.write(offer.name)
         st.write(f"**{offer.basis} ₹{offer.charge:,}** · {duration(offer.minutes)}")
@@ -397,14 +411,13 @@ def render_demo_checkout(st):
         elif step == 2:
             from datetime import date, timedelta
             st.caption("Choose an illustrative preference only. These are not available or reserved appointments.")
-            preferred_day = st.date_input("Preferred date (demo)", value=checkout.get("date", date.today()), min_value=date.today(), max_value=date.today()+timedelta(days=30), key="uc_checkout_day")
+            dates = [date.today() + timedelta(days=i) for i in range(31)]
+            previous = checkout.get("date", dates[0])
             periods = ["Morning", "Afternoon", "Evening", "Flexible"]
-            preferred_period = st.radio("Preferred time (demo)", periods, index=periods.index(checkout.get("period", "Flexible")), key="uc_checkout_period", horizontal=True)
-            if st.button("Continue to payment preview →", key="uc_checkout_schedule_next", type="primary", use_container_width=True):
-                checkout["date"] = preferred_day
-                checkout["period"] = preferred_period
-                checkout["step"] = 3
-                st.rerun()
+            with st.form("uc_schedule_form", border=False):
+                st.selectbox("Preferred date (demo)", dates, index=dates.index(previous) if previous in dates else 0, format_func=lambda d: d.strftime("%a, %d %b %Y"), key="uc_checkout_day")
+                st.radio("Preferred time (demo)", periods, index=periods.index(checkout.get("period", "Flexible")), key="uc_checkout_period")
+                st.form_submit_button("Continue to payment preview →", on_click=save_demo_schedule, type="primary", use_container_width=True)
             st.button("← Review service", key="uc_checkout_schedule_back", on_click=demo_checkout_step, args=(1,), use_container_width=True)
         else:
             st.write("**Preferred schedule (not reserved):**")
@@ -449,6 +462,10 @@ def show_offer(st, offer, context="result"):
             st.write(offer.scope)
             st.markdown(f'<div class="uc-caveat"><strong>Before choosing</strong><br>{escape(offer.check)}</div>', unsafe_allow_html=True)
             st.caption("Public catalogue snapshot · Verify current price and availability")
+        if result:
+            st.caption("Why this matches: catalogue scope for " + offer.topic.casefold() + ". Verify your exact need before choosing.")
+        if offer.extra == "Add-on":
+            st.warning("Add-on only: may require a base service. Listed price is not a complete session total.")
         saved = index in saved_ids(st)
         a, b = st.columns([3, 2])
         a.markdown(f'<a class="uc-official-link" href="{escape(SOURCES[offer.source], quote=True)}" target="_blank" rel="noopener noreferrer">View official service ↗</a>', unsafe_allow_html=True)
@@ -560,6 +577,9 @@ UC_STYLE = """
 }
 @media(max-width:768px){
   header[data-testid="stHeader"]{display:none!important}
+  [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important}
+  [data-testid="stButton"] button,[data-testid="stFormSubmitButton"] button,[data-testid="stLinkButton"] a{white-space:normal!important;overflow-wrap:anywhere!important;min-height:48px!important}
+  [class*="st-key-uc_preview_step_"]{min-width:0!important;overflow-wrap:anywhere!important}
   [data-testid="stMainBlockContainer"]{padding-top:calc(14px + env(safe-area-inset-top))!important;padding-bottom:calc(5rem + env(safe-area-inset-bottom))!important}
   [data-testid="stDialog"] [role="dialog"]{max-width:calc(100vw - 24px)!important;max-height:86dvh!important;overflow-y:auto;overscroll-behavior:contain}
 }
@@ -681,7 +701,7 @@ def render_home_hero(st):
     if photo.is_file():
         encoded = base64.b64encode(photo.read_bytes()).decode("ascii")
         image_html = f'<img class="uc-hero-photo" src="data:image/jpeg;base64,{encoded}" alt="Illustration of a home cleaning professional">'
-    st.markdown(f'<section class="uc-main-hero"><div class="uc-main-hero-copy"><span class="uc-ai-pill"><span aria-hidden="true">✦</span> YOUR AI SERVICE GUIDE</span><h1>Help Me Choose</h1><p>Find the right home service, without the guesswork.</p><div class="uc-hero-benefits"><span>Understand your needs</span><span>Compare prices &amp; scope</span><span>Choose with confidence</span></div><a class="uc-hero-action" href="#uc-find-service">Find my service <span aria-hidden="true">↓</span></a></div><div class="uc-main-hero-art">{image_html}<span class="uc-art-label">YOUR HOME. YOUR CHOICE.</span></div></section>', unsafe_allow_html=True)
+    st.markdown(f'<section class="uc-main-hero"><div class="uc-main-hero-copy"><span class="uc-ai-pill"><span aria-hidden="true">✦</span> DEMO MVP · AI SERVICE GUIDE</span><h1>Help Me Choose</h1><p>Have another home-service need? Find a suitable option or repeat a past service, without the guesswork.</p><div class="uc-hero-benefits"><span>Understand your needs</span><span>Compare prices &amp; scope</span><span>Choose with confidence</span></div><a class="uc-hero-action" href="#uc-find-service">Find my service <span aria-hidden="true">↓</span></a></div><div class="uc-main-hero-art">{image_html}<span class="uc-art-label">YOUR HOME. YOUR CHOICE.</span></div></section>', unsafe_allow_html=True)
 
 
 def render_featured(st):
@@ -700,17 +720,12 @@ def render_featured(st):
             heading, controls = st.columns([3, 1.4], vertical_alignment="center", gap="small")
             heading.markdown('<div class="uc-feature-heading"><span class="uc-feature-dot"></span><div><h2>Explore recommended services</h2><p>Common service needs · Ask AI for your own requirements</p></div></div>', unsafe_allow_html=True)
             with controls:
-                autoplay = st.toggle("Auto-slide", value=True, key="uc_carousel_autoplay", on_change=reset_carousel_clock)
+                st.caption("Browse examples at your pace")
             def move_slide(step):
                 st.session_state["uc_carousel_index"] = (st.session_state["uc_carousel_index"] + step) % len(slides)
                 reset_carousel_clock()
 
-            @st.fragment(run_every=6 if autoplay else None)
             def featured_carousel():
-                now = time.monotonic()
-                if autoplay and now - st.session_state["uc_carousel_last"] >= 5.9:
-                    st.session_state["uc_carousel_index"] = (st.session_state["uc_carousel_index"] + 1) % len(slides)
-                    st.session_state["uc_carousel_last"] = now
                 position = st.session_state["uc_carousel_index"] % len(slides)
                 name, category, filename, request = slides[position]
                 offer = by_name[name]
@@ -723,7 +738,7 @@ def render_featured(st):
                     with right:
                         st.markdown(f'<div class="uc-feature-cat">{escape(category)}</div><div class="uc-slide-title">{escape(offer.name)}</div><div class="uc-feature-price">{escape(offer.basis)} <strong>₹{offer.charge:,}</strong></div><div class="uc-feature-duration">{escape(duration(offer.minutes))}</div>', unsafe_allow_html=True)
                         st.caption(offer.check)
-                        if st.button("Ask AI about this service", key=f"uc_carousel_ask_{position}", use_container_width=True, type="primary"):
+                        if st.button("Ask AI about this service", key="uc_carousel_ask", use_container_width=True, type="primary"):
                             choose_featured(category, request)
                             st.rerun()
                         st.markdown(f'<a class="uc-official-link uc-book-link" href="{escape(SOURCES[offer.source], quote=True)}" target="_blank" rel="noopener noreferrer">View on Urban Company ↗</a>', unsafe_allow_html=True)
@@ -888,7 +903,13 @@ def ai_topics(job, category=None):
     # Explicit guardrails are checked before any network request.
     if MEDICAL_REQUEST.search(job) or account_action(job) or declines_request(job):
         return [], "Safety rule", ""
-    job = positive_request(job)
+    job = normalize(positive_request(job))
+    if has(job, r"\b(?:car|motorbike|motorcycle|scooter|vehicle)\b") and has(job, r"\b(?:repair|service|clean\w*|wash|not working)\b"):
+        return [], "Unsupported request", "No verified home-service match for this vehicle request. No paid service suggested."
+    if has(job, r"\b(?:living room|drawing room)\b") and has(job, r"\bclean\w*\b") and not has(job, r"\b(?:whole|entire|full apartment|full home|sofa|carpet|curtain|window)\b"):
+        return [], "Room cleaning scope", "Do you need only the living room surfaces, sofa or carpet cleaning, or a broader home-cleaning package? We do not have a verified standalone living-room price."
+    if re.fullmatch(r"(?:please |i need |help |my )*(?:something|it|a thing)(?: is| needs| has)? (?:broken|repair|fixing|not working)[.!?]*", job.strip(), re.I):
+        return [], "Clarification needed", "What item needs attention? Name the appliance, fixture or area, and describe the issue."
     nail = nail_request(job)
     if nail:
         if category and category != "Salon & spa":
@@ -955,7 +976,7 @@ def ai_topics(job, category=None):
             "and evidence (exact contiguous quote from the request supporting the selected topic). "
             "For no need, medical treatment, account actions, unsupported jobs, negated services, or requests outside "
             "the covered catalogue, abstain. Do not substitute a different service. "
-            "If the user says just AC service and does not say if it is broken or routine, clarify. "
+            "Understand Hindi, Hinglish, transliterated queries and spelling variants. Clarify scope instead of expanding a room request into a whole-home purchase. If the user says just AC service and does not say if it is broken or routine, clarify. "
             "If multiple independent supported jobs are requested, choose only those explicitly requested. "
             "A topic is a catalogue lookup category, not a claim that a standalone package exists. "
             "For shoulder or neck massage use Shoulder massage; distinguish add-ons, longer sessions and bundles. "
@@ -1043,13 +1064,12 @@ def render():
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.3 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.4 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
         if render_demo_checkout(st):
             return
     render_home_hero(st)
-    render_featured(st)
-    st.caption("MVP v2.9.3 · Simulated checkout only · No real booking or payment")
+    st.caption("MVP v2.9.4 · Simulated checkout only · No real booking or payment")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
@@ -1083,8 +1103,11 @@ def render():
         if len(query.strip()) >= 3 or query.strip().lower() in {"ac", "ro", "tv"}:
             with st.spinner("Checking the service request…"):
                 request = query.strip()
+                if declines_request(raw) or MEDICAL_REQUEST.search(raw) or account_action(raw):
+                    request = raw
+                    st.session_state["service_job"] = raw
                 extra = matches(city, request)
-                if len(request) >= 3 and extra and not detect_topics(request) and not nail_request(request) and not MEDICAL_REQUEST.search(request) and not account_action(request) and not declines_request(request) and not unsupported_massage_area(request) and not category and not has(request.casefold(), r"\b(?:cleaning|clean|safai|massage|spa)\b"):
+                if len(request) >= 3 and extra and not has(request, r"\b(?:car|motorbike|motorcycle|scooter|vehicle|something|living room|drawing room)\b") and not detect_topics(request) and not nail_request(request) and not MEDICAL_REQUEST.search(request) and not account_action(request) and not declines_request(request) and not unsupported_massage_area(request) and not category and not has(request.casefold(), r"\b(?:cleaning|clean|safai|massage|spa)\b"):
                     st.session_state["service_route"] = ([], "Local directory", "")
                 else:
                     st.session_state["service_route"] = ai_topics(request, category)
@@ -1161,6 +1184,12 @@ def render():
                 render_nail_card(st, job, route)
             elif clarification:
                 st.info(clarification)
+                if route == "Room cleaning scope":
+                    st.caption("Related public listings only — confirm which rooms are included before choosing; do not assume a full-home service is required.")
+                    from india_directory import inventory
+                    for row in inventory(city):
+                        if row[1] in {"Partial home cleaning", "Customise: living, bedroom, balcony cleaning combo"}:
+                            listing(st, row, city)
                 if route == "Repair availability":
                     st.link_button("Check Urban Company", SOURCES["geyser"] if has(job.casefold(), r"\b(?:geyser|water heater)\b") else HOME)
             elif not topics:
@@ -1183,7 +1212,7 @@ def render():
                         for offer in offers_for(alternative, job):
                             show_offer(st, offer, "back_alternative")
                 else:
-                    browse(st, city, job, key="fallback")
+                    st.info("No verified recommendation for this exact request. Change your description or browse the catalogue manually below.")
                 st.link_button("Browse relevant Urban Company listings", SOURCES[CATEGORY_SOURCES[category]] if category else source_hint(job))
             else:
                 revision = st.session_state["service_revision"]
@@ -1217,6 +1246,8 @@ def render():
                 else:
                     st.caption("Dec 2026 catalogue snapshot. Prices are in INR. Service duration is different from appointment availability. Use the official listing to check current totals and slots.")
 
+    with st.expander("Explore featured services", expanded=not bool(st.session_state.get("service_job"))):
+        render_featured(st)
     with st.expander("Browse services across India"):
         scope = st.radio("Browse by location", ["All India", "Selected location"], horizontal=True, key="directory_scope")
         if scope == "All India":
@@ -1258,7 +1289,7 @@ def render():
     else:
         st.info("No services saved yet. Add options from your results or the service catalogue.")
     with st.expander("Browse the complete service catalogue"):
-        st.caption(f"{len(OFFERS)} curated options · {len(TOPICS)} job types. Prices and availability vary.")
+        st.caption(f"{len(OFFERS)} curated guided options · {len(TOPICS)} job types. The separate city directory contains additional public listings, not all eligible for guided checkout. Prices and availability vary.")
         keyword = st.text_input("Search service names or categories", key="catalogue_filter", placeholder="e.g. sofa, facial, AC")
         group_sources = {
             "All services": None,
