@@ -21,7 +21,7 @@ from discovery_ui import count_chart, repeat_summary, matching_repeat_ids
 if st.query_params.get('mvp') in {'services', 'cleaning'}:
     from mvp_cleaning import render
 
-    st.set_page_config(page_title='Help Me Choose | Urban Company', layout='centered')
+    st.set_page_config(page_title='Help Me Choose | UC Service Assistant', layout='centered')
     render()
     st.stop()
 
