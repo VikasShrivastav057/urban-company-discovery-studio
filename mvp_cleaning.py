@@ -339,10 +339,10 @@ def show_offer(st, offer, context="result"):
 UC_STYLE = """
 <style>
 [data-testid="stAppViewContainer"] {background:#f7f7f8;color:#17171c;}
-[data-testid="stMainBlockContainer"] {max-width:1160px;padding-top:1.6rem;padding-bottom:3rem;}
+[data-testid="stMainBlockContainer"] {max-width:1160px;padding-top:4.5rem!important;padding-bottom:3rem;}
 [data-testid="stHeader"] {background:rgba(247,247,248,.94);}
 [data-testid="stMarkdownContainer"] p {line-height:1.55;}
-.uc-header {display:flex;align-items:center;gap:12px;margin:0 0 18px;}
+.uc-header {display:flex;align-items:center;gap:12px;margin:0 0 4px;min-height:54px;padding-top:4px;}.uc-brand{line-height:1.3;}.uc-wordmark{flex-shrink:0;}
 .uc-wordmark {background:#17171c;color:white;font-size:23px;font-weight:800;border-radius:9px;padding:10px 13px;letter-spacing:-1px;}
 .uc-brand {font-size:22px;font-weight:750;letter-spacing:-.65px;color:#17171c;}
 .uc-subbrand {font-size:12px;color:#62626c;margin-top:2px;}
@@ -365,7 +365,7 @@ UC_STYLE = """
 .uc-section {font-size:23px;font-weight:750;letter-spacing:-.5px;margin:22px 0 8px;color:#17171c;}
 .uc-footer {border-top:1px solid #e4e4e7;padding-top:16px;margin-top:24px;color:#676770;font-size:12px;line-height:1.6;}
 [data-testid="stImage"] img {border-radius:12px;object-fit:cover;}
-@media(max-width:640px){[data-testid="stMainBlockContainer"]{padding-left:1rem;padding-right:1rem;padding-top:1rem;}.uc-hero{padding:22px 19px;border-radius:16px;}.uc-brand{font-size:18px;}.uc-hero h1{font-size:33px;}.uc-metric strong{font-size:17px;}.uc-hero p{font-size:14px;}}
+@media(max-width:640px){[data-testid="stMainBlockContainer"]{padding-left:1rem;padding-right:1rem;padding-top:4rem!important;}.uc-hero{padding:22px 19px;border-radius:16px;}.uc-brand{font-size:18px;}.uc-hero h1{font-size:33px;}.uc-metric strong{font-size:17px;}.uc-hero p{font-size:14px;}}
 .uc-steps{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;background:white;border:1px solid #e6e5eb;padding:15px 18px;border-radius:14px;font-size:13px;color:#403b4b;margin:8px 0 18px;}.uc-steps b{color:#663ab6;background:#f0eafd;border-radius:7px;padding:5px 8px;margin-right:5px;}.uc-result-banner{border-left:4px solid #663ab6;border-radius:0 12px 12px 0;background:#f0ebfc;padding:16px 20px;margin-top:14px;}.uc-result-banner h3{color:#201936;font-size:21px;overflow-wrap:anywhere;margin:5px 0;}.uc-result-banner p{font-size:13px;color:#54496c;margin:0;}.uc-status{font-weight:750;font-size:11px;letter-spacing:1.4px;color:#6038ac;}.uc-compare{background:white;border:1px solid #e3deeb;padding:17px;border-radius:14px;font-size:14px;overflow-wrap:anywhere;}.uc-compare h4{font-size:18px;line-height:1.3;color:#17171c;}.uc-compare p{color:#504b5b;line-height:1.5;}.uc-compare-price{font-weight:800;font-size:26px;color:#17171c;}.uc-compare small{color:#625a70;}.uc-compare hr{border:0;border-top:1px solid #e6e2eb;}.uc-compare b{color:#292136;}.uc-metric{overflow-wrap:anywhere;}.uc-offer-title{overflow-wrap:anywhere;}
 .uc-history-tag{font-size:11px;font-weight:750;color:#5a368f;letter-spacing:1px;margin-bottom:7px;}.uc-history-date{font-size:14px;color:#625a70;margin-bottom:8px;}.uc-official-link{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid #ddd7e8;border-radius:10px;padding:9px 10px;text-decoration:none!important;color:#513195!important;font-size:14px;font-weight:650;text-align:center;background:white;}.uc-official-link:hover{border-color:#663ab6;background:#f7f2ff;}
 .uc-category-selected{background:#f4effd;border:1px solid #e4d9f8;border-radius:14px;padding:16px 20px;margin:8px 0;}.uc-category-selected h3{font-size:22px;margin:5px 0;color:#201936;}.uc-category-selected p{font-size:14px;color:#54496c;line-height:1.55;margin:0;}
@@ -713,10 +713,10 @@ def render():
 
     from pathlib import Path
     st.markdown(UC_STYLE, unsafe_allow_html=True)
-    st.markdown(f'<div class="uc-top-chips"><span class="uc-chip">Delhi NCR</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="uc-top-chips"><span class="uc-chip">Delhi NCR</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
     render_featured(st)
-    st.caption("MVP v2.6 · No bookings or account actions · No obligation to buy")
+    st.caption("MVP v2.7 · No bookings or account actions · No obligation to buy")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
