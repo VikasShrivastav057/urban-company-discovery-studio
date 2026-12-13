@@ -1,0 +1,26 @@
+name: Live connectivity diagnostic
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/live-connectivity.yml'
+permissions:
+  contents: read
+jobs:
+  connectivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check DNS and HTTP from GitHub runner
+        shell: bash
+        run: |
+          set +e
+          HOST=urban-company-discovery-studio.streamlit.app
+          getent ahostsv4 "$HOST"
+          echo "DNS exit: $?"
+          for url in "https://$HOST/" "https://$HOST/?mvp=services" "https://$HOST/_stcore/health"; do
+            echo "Checking $url"
+            curl --silent --show-error --location --max-redirs 5 --connect-timeout 10 --max-time 40 --output /dev/null --write-out 'HTTP %{http_code} final URL: %{url_effective}\n' "$url"
+            echo "curl exit: $?"
+          done
+          echo "HTTP checks only; not proof of AI or UI functionality."
