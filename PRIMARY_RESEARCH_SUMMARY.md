@@ -28,7 +28,16 @@ Six of eight meet six-month recency on reported dates, covering home cleaning, m
 
 **C8 qualitative follow-up (researcher-reported):** Completed home cleaning about five months ago; one completed booking in total. Reason for not returning: dissatisfied; described the app as very complicated with very few services. Chose a local provider instead. A more user-friendly app would encourage a return. This supports the selection-friction hypothesis in one real reported case, but limited perceived service availability and dissatisfaction are distinct potential barriers. No proof of causality or lift.
 
-The recency, sample-size and repeat-outcome diversity checks are satisfied on the reported information. Confirm full interviews and target-segment fit for counted participants, particularly C6/C7; confirm eligible repeat completions rather than redos/warranty visits. These are researcher-reported responses, not independently verified transactions. Three real-task MVP user tests remain separate.
+### Further qualitative interview responses (C6 and C7)
+| Question | C6 — Salon | C7 — Electrician |
+|---|---|---|
+| First-service satisfaction | Not satisfied | Satisfied |
+| Why returned to UC | Service professional | Easy availability |
+| Service selection difficulty | Yes; multiple options for one service made the app complicated | No |
+| Considered a local provider | Yes | Depends on service needed |
+| Would AI-assisted selection help? | If it makes suggestions easier based on the request | Yes |
+
+C6 is consistent with the target segment: reported repeat within 90 days, considered a local provider and experienced selection friction. The reason for returning (service professional) shows that dissatisfaction does not necessarily prevent repeat use. C7 is a useful contrasting repeat case: reported returning for different repair needs due to availability, did not struggle with selection, and considers local providers depending on need. AI interest is stated preference, not tested impact. C8 is a reported non-repeater who switched to a local provider and experienced app complexity; the timing of the subsequent service need is not recorded. The recency, sample-size and repeat-outcome diversity checks are satisfied on the reported information. C6/C7 qualitative follow-ups are now recorded; narrow segment membership for every participant is not fully established (particularly timing of subsequent need and consideration of local providers), nor are exclusions such as warranty/redos explicitly verified. These are researcher-reported responses, not independently verified transactions. Three real-task MVP user tests remain separate.
 
 ## Opportunity
 When an eligible returning customer has another genuine home-service need, guided matching may reduce selection friction relative to manual navigation or calling a local provider. This is a hypothesis, not a validated causal driver or measured lift. Do not recommend work that is not needed.
