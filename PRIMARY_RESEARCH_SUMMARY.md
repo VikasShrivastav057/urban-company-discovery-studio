@@ -100,3 +100,22 @@ C2 and C6 now have affirmative evidence of fit with the primary selection-fricti
 C9 last completed kitchen cleaning approximately 90 days ago; total completed UC bookings reported as 3–4 (approximate); repeat within 90 days uncertain ("Maybe"). Another genuine need within 90 days: yes. Multiple services made selection complicated; considered a local provider for urgent needs; genuine current need: yes. Tested kitchen cleaning, reported correct recommendation in 4–5 seconds of searching (not formally timed), reached simulated payment preview, and requested more service details. General feedback recorded as "Yes"; no separate satisfaction score. No real booking/payment.
 
 **Latest aggregate (supersedes earlier counts):** nine anonymous records; seven meet reported six-month recency, with approximately 19–20 lifetime completed bookings across those seven (16 + C9's 3–4). C9's repeat outcome is uncertain; do not count it as a confirmed repeat or non-repeat. Seven reported MVP participant sessions, six successful initially (6/7, 85.7%), all seven reporting a successful recommendation in their latest session (7/7); sessions span multiple releases and are not a controlled experiment. C2, C6 and C9 report selection friction and a genuine subsequent need within 90 days, and have completed reported MVP tests. This establishes three self-reported primary target-user sessions, subject to ordinary self-report limitations. C5 and C7 are contrasting returning customers; C3 did not report selection difficulty; C8 had no further need within the original window. The original brief's 5–6 interviews from the chosen segment remain only partially verified for the narrow friction segment. Retain uncertainty rather than changing segment definitions retrospectively. No independently observed user timings or retention impact. Follow-up opportunity: improve details where supported by official public listings; do not invent information or change prices.
+
+### Additional qualitative interviews — C10 and C11 (researcher-reported)
+| Interview field | C10 | C11 |
+|---|---|---|
+| Previous service | AC service | Salon |
+| Last completion | Approx. 3 months ago | Approx. 1 month ago |
+| Lifetime completed bookings | 2 over 2 years | 2 |
+| Discovery | Online | Instagram |
+| Why UC | Easy service availability | Easy to find |
+| Prior satisfaction | Yes | Yes |
+| Further need within 90 days | Yes, home cleaning | No reported need to date; follow-up window incomplete |
+| Repeat within 90 days | No reported repeat; anchor date approximate | No repeat to date; window incomplete |
+| Selection difficulty | Many partial services made choosing very complicated | No |
+| Local-provider consideration | Yes; actual provider chosen not established | No for same service |
+| Return reasoning | Would return for some services, not all | Good service professional |
+| What encourages return | Sorted, understandable service choices | Good service professional |
+| Need type | Planned | Planned |
+
+Latest sample: 11 anonymous records; nine recent (within six months on reported dates); approximately 23–24 lifetime completed bookings among the nine. C10 adds a fourth primary selection-friction interview (C2, C6, C9, C10), and a reported non-repeat case with a subsequent need. C11 is a comparison case with no current selection difficulty and no subsequent need to date; not a confirmed narrow-segment member or a mature 90-day non-repeater. C10's approximate three-month anchor warrants caution about full follow-up; no verified local transaction. Three primary-target MVP tests and seven total reported MVP participants remain unchanged. Five to six narrow-segment interviews are not yet established: one further genuine eligible interview would reach five, subject to sufficient interview detail. No causal retention claim.
