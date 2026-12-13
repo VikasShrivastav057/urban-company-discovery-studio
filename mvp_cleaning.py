@@ -782,6 +782,52 @@ def render_previous_bookings(st):
             st.caption("History is temporary, stored in your current session only, and is not sent to Groq. No reminders, automatic bookings or account access.")
 
 
+def render_nail_card(st, job, route):
+    """Keep out-of-city examples separate from locally bookable results."""
+    from html import escape
+    text = job.casefold()
+    acrylic = "acrylic" in text
+    options = ["New extensions", "Removal", "Refill", "Repair"]
+    selected = {"Nail extension removal": 1, "Nail extension refill": 2, "Nail extension repair": 3}.get(route, 0)
+    rev = st.session_state.get("service_revision", 0)
+    st.markdown('<div class="mc-heading"><div><small>Salon &amp; spa · Delhi NCR</small><h2>Nail extensions</h2></div></div>', unsafe_allow_html=True)
+    task = st.radio("Choose a service", options, index=selected, horizontal=True, key=f"nail_task_{rev}")
+    feet = has(text, r"\b(?:feet|foot|toes?)\b")
+    hands = has(text, r"\b(?:hands?|fingers?)\b")
+    area = st.radio("Service area", ["Hands", "Feet", "Hands and feet"], index=2 if feet and hands else 1 if feet else 0, horizontal=True, key=f"nail_area_{rev}")
+    title, scope, note, price, timing = {
+        "New extensions": ("New extensions", "Add length to natural nails with extension tips.", "Confirm the length, finish and any charges for removing old extensions.", "From ₹1,399", "Not listed"),
+        "Removal": ("Extension removal", "Remove existing extensions without applying a new set.", "Confirm whether your existing set is gel or acrylic.", "From ₹499", "Not listed"),
+        "Refill": ("Extension refill", "Fill the gap where the natural nail has grown out.", "Confirm that the existing set can be refilled.", "From ₹999", "Not listed"),
+        "Repair": ("Extension repair", "Repair a broken extension tip.", "The price depends on how many tips need repair.", "₹99 per tip", "15 min per tip"),
+    }[task]
+    material = "Acrylic" if acrylic else "Gel" if "gel" in text else "Nail"
+    if task == "New extensions":
+        title = material + " extensions"
+    elif material != "Nail":
+        title = material + " " + title.lower()
+    with st.container(border=True, key="matchcard_nails"):
+        st.markdown(f'<div class="mc-body"><div class="mc-label">Nail Studio · {escape(area)}</div>'
+                    f'<h3>{escape(title)}</h3><div class="mc-scope">{escape(scope)}</div>'
+                    f'<div class="mc-note">{escape(note)}</div></div>', unsafe_allow_html=True)
+        st.write("**Delhi NCR** · Availability, price and appointment length need confirmation for your address.")
+        st.link_button("Check Delhi NCR services", HOME, type="primary", use_container_width=True)
+        st.caption("Set your location on Urban Company and search for Nail Studio.")
+        if not acrylic and not (task == "Refill" and area != "Hands"):
+            with st.expander("Compare Hyderabad prices only"):
+                st.caption("Urban Company Hyderabad · These prices do not apply to Delhi NCR.")
+                if task == "New extensions":
+                    st.write("Gel tips only. Removal of old gel polish or extensions is excluded.")
+                    if area == "Hands and feet":
+                        price = "From ₹1,399 each for hands and feet"
+                elif task == "Removal":
+                    st.write("Gel extensions or overlays only. Acrylic removal is excluded.")
+                elif task == "Refill":
+                    st.write("Both hands.")
+                st.write(f"**{price}** · Duration: {timing}")
+                st.link_button("View Hyderabad Nail Studio", "https://www.urbancompany.com/hyderabad-salon-nails")
+
+
 def nail_request(job):
     text = re.sub(r"[-_]+", " ", job.casefold())
     if not has(text, r"\b(?:nails?\s*(?:exten[st]ions?|tips?)|(?:gel|acrylic|fake|artificial|press on)\s+nails?|nails?\s+(?:refills?|removal))\b|नेल एक्सटेंशन"):
@@ -975,25 +1021,18 @@ def render():
         else:
             topics, route, clarification = st.session_state.get("service_route", (detect_topics(job), "Catalogue matching", ""))
             from html import escape
+            nail_match = bool(clarification and route == nail_request(positive_request(job)))
             if topics and not clarification:
                 st.markdown(f'<div class="mc-heading"><div><small>Service matches</small><h2>{escape(job)}</h2></div></div>', unsafe_allow_html=True)
                 if "unavailable" in route or "related" in route:
                     st.caption(route)
-            else:
+            elif not nail_match:
                 st.markdown(f'<div class="uc-result-banner"><span class="uc-status">{escape(st.session_state.get("uc_result_category") or "ALL SERVICES")} · SERVICE GUIDE</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
-            if clarification:
+            if nail_match:
+                render_nail_card(st, job, route)
+            elif clarification:
                 st.info(clarification)
-                if route == nail_request(positive_request(job)):
-                    st.write("**What to ask for**")
-                    feet = has(job.casefold(), r"\b(?:feet|foot|toes?)\b")
-                    hands = has(job.casefold(), r"\b(?:hands?|fingers?)\b")
-                    area = st.radio("Where do you need the service?", ["Hands", "Feet", "Hands and feet"], index=2 if feet and hands else 1 if feet else 0, horizontal=True, key=f"nail_area_{st.session_state.get('service_revision', 0)}")
-                    st.code(f"{route} for {area.lower()} — what is the total price and how long will it take?", language=None, wrap_lines=True)
-                    if route.endswith("extensions"):
-                        st.caption("If you already have extensions, ask whether removal costs extra.")
-                    st.link_button("Check availability on Urban Company", HOME, type="primary", use_container_width=True)
-                    st.caption("A regular manicure does not add nail length. No extension booking is offered in this preview.")
-                elif route == "Repair availability":
+                if route == "Repair availability":
                     st.link_button("Check Urban Company", SOURCES["geyser"] if has(job.casefold(), r"\b(?:geyser|water heater)\b") else HOME)
             elif not topics:
                 if (not category or category == "Salon & spa") and unsupported_massage_area(job):
