@@ -4,8 +4,8 @@ Source: saved Canva research slides and researcher-supplied survey/interview sum
 ## Survey
 - 20 submitted entries; 16 reported a completed service.
 - 13 had a full 90-day window and a definite answer: 4 reported booking again (30.8%); 9 reported no repeat booking (69.2%).
-- Among the 9 non-repeat respondents, the next time they needed the same type of service, 3 chose UC (33.3%), 4 local shops/independent providers (44.4%), 1 the same professional directly (11.1%), and 1 another platform/brand (11.1%).
-- The researcher reported one post-export correction from UC to local; these are the corrected aggregate counts.
+- Among the 9 non-repeat respondents, the next time they needed the same type of service, 4 chose UC (44.4%), 3 local shops/independent providers (33.3%), 1 the same professional directly (11.1%), and 1 another platform/brand (11.1%).
+- The researcher previously reported a post-export correction from UC to local and subsequently confirmed reversing it (one local response reclassified to UC). These are the latest researcher-confirmed aggregate counts; raw responses were not independently rechecked. Five chose another provider, including three local providers.
 - Next-provider question had no time limit. Counts are sample-specific and do not establish a transaction-based 90-day completion rate, actual nationwide market share, or a causal effect.
 
 ## Interviews
