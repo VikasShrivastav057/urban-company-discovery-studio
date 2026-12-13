@@ -1245,17 +1245,20 @@ def render():
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.11 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.12 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
         if render_demo_checkout(st):
             return
     render_home_hero(st)
-    st.caption("MVP v2.9.11 · Simulated checkout only · No real booking or payment")
+    st.caption("MVP v2.9.12 · Simulated checkout only · No real booking or payment")
     from html import escape
     category = st.session_state.get("uc_selected_category")
     if category not in CATEGORY_TOPICS:
         category = None
     placeholder = next((hint for label, _, hint in CATEGORY_CARDS if label == category), "e.g. I need a back massage, my AC is not cooling, or clean two bathrooms.")
+    with st.expander("Explore featured services", expanded=not bool(st.session_state.get("service_job"))):
+        render_featured(st)
+
     st.markdown('<div id="uc-find-service" aria-hidden="true"></div>', unsafe_allow_html=True)
     with st.form("service_request", border=True):
         st.markdown("### " + ("Tell us what you need in " + category if category else "What can we help you with?"))
@@ -1430,8 +1433,6 @@ def render():
 
     render_previous_bookings(st)
 
-    with st.expander("Explore featured services", expanded=not bool(st.session_state.get("service_job"))):
-        render_featured(st)
     with st.expander("Browse services across India"):
         scope = st.radio("Browse by location", ["All India", "Selected location"], horizontal=True, key="directory_scope")
         if scope == "All India":
