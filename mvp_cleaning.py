@@ -1064,12 +1064,12 @@ def render():
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.4 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.5 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
         if render_demo_checkout(st):
             return
     render_home_hero(st)
-    st.caption("MVP v2.9.4 · Simulated checkout only · No real booking or payment")
+    st.caption("MVP v2.9.5 · Simulated checkout only · No real booking or payment")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
@@ -1186,7 +1186,7 @@ def render():
                 st.info(clarification)
                 if route == "Room cleaning scope":
                     st.caption("Related public listings only — confirm which rooms are included before choosing; do not assume a full-home service is required.")
-                    from india_directory import inventory
+                    from india_directory import inventory, listing
                     for row in inventory(city):
                         if row[1] in {"Partial home cleaning", "Customise: living, bedroom, balcony cleaning combo"}:
                             listing(st, row, city)
