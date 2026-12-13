@@ -1035,6 +1035,149 @@ def change_city():
     st.session_state.pop("india_job", None)
 
 
+
+def assistant_reply(message, context=None, city="Delhi NCR"):
+    """Conversational routing; facts are from saved public listings, not generated."""
+    from india_directory import matches, CITIES, ROOT, words
+    context = context or {}
+    raw = message.strip()
+    q = normalize(raw)
+    previous = context.get("query", "")
+    prior_ids = context.get("offers", [])
+    prior_rows = context.get("rows", [])
+    def result(text, query="", offers=(), rows=(), pending=""):
+        return {"text": text, "query": query, "offers": list(offers), "rows": list(rows), "pending": pending}
+    if not raw:
+        return result("Tell me which service or household task you need.", previous, prior_ids, prior_rows)
+    if re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\b(?:\+91[\s-]*)?\d{10}\b", raw):
+        return result("Please remove contact details. I only need the service type and requirement.")
+    if MEDICAL_REQUEST.search(raw) or MEDICAL_REQUEST.search(q):
+        return result("I cannot diagnose or treat symptoms. For health concerns consult a qualified clinician. For a general wellness service, describe it without a medical treatment request.")
+    if account_action(raw) or account_action(q) or has(raw, r"\b(?:refund|cancel|reschedule|track my|payment status|order status|customer care|complaint)\b"):
+        return result("I cannot access or manage an Urban Company account, contact professionals, or issue refunds. Please use the official app or website.")
+    if declines_request(raw) or declines_request(q) or has(raw, r"\b(?:no thanks|nothing needed|not needed|no need|nahi chahiye|nhi chahiye)\b"):
+        return result("No service is needed right now. I will not suggest a paid booking.")
+    if has(q, r"\b(?:car|motorbike|motorcycle|scooter|vehicle)\b"):
+        return result("I have no verified home-service listing for this vehicle request.")
+    if re.fullmatch(r"(?:hi|hey|hello|namaste|thanks|thank you)[!. ]*", q):
+        return result("Hi! Tell me what you need, such as AC repair, home cleaning or a haircut. You can also ask about a previous service.", previous, prior_ids, prior_rows)
+    if has(q, r"\b(?:previous booking|book again|past service|repeat booking|same service again)\b"):
+        return result("Open Previous bookings on the main page to enter a completed service, view the same package or customize it. I cannot retrieve your account history.", previous, prior_ids, prior_rows)
+    if has(q, r"\b(?:what (?:services|can you)|which services|all services|service categories|available services)\b"):
+        return result("Browse cleaning, pest control, beauty and wellness, AC and appliance repair, electricians, plumbers, carpenters, painting, and other local listings. Choose your city, then describe your specific need. The guided catalogue covers 83 options; the India directory is broader.")
+    if has(q, r"\b(?:warranty|guarantee|cancellation policy|refund policy|discount|coupon|membership|offer code|available today|available tomorrow|live slots|real time)\b"):
+        return result("I cannot confirm current offers, policies, warranties or live availability. Check the specific official service listing for your address and the terms shown before checkout.", previous, prior_ids, prior_rows)
+    # Follow-up questions refer only to the last displayed options, never inferred private history.
+    follow = re.fullmatch(r"(?:what (?:is|are) (?:the )?|tell me (?:the |about )?|how much(?: does it cost)?|how long(?: does it take)?|(?:price|cost|charge|charges|duration|time|scope|inclusions|exclusions|details|compare|difference|cheapest|cheaper|which is cheaper|what is included|what is excluded|kitna|kitne|kitna paisa|kitna time)(?: please| of it| is it)?)[?!. ]*", q)
+    if follow and (prior_ids or prior_rows):
+        ids = prior_ids
+        if has(q, r"\b(?:cheap\w*)\b") and ids:
+            ids = sorted(ids, key=lambda i: OFFERS[i].charge)
+        return result("Here are the previously shown options with their recorded scope, charges and duration. Compare only like-for-like services; add-ons are not complete booking totals.", previous, ids, prior_rows)
+    if context.get("pending") == "ac":
+        if has(q, r"\b(?:not cooling|repair|broken|fault|not working|leak\w*)\b"):
+            q = "ac repair " + q
+        elif has(q, r"\b(?:routine|maintenance|clean\w*|foam|jet)\b"):
+            q = "ac maintenance " + q
+        elif has(q, r"\buninstall\w*\b"):
+            q = "ac uninstallation"
+        elif has(q, r"\binstall\w*\b"):
+            q = "ac installation"
+    elif context.get("pending") == "machine" and re.fullmatch(r"(?:my )?(?:washing machine|fridge|water purifier|tv|microwave|ac)(?: repair| not working)?[. ]*", q):
+        q = q + " repair"
+    elif context.get("pending") == "room" and re.fullmatch(r"(?:only |just )?(?:sofa|carpet|curtain|window)s?(?: cleaning)?[. ]*", q):
+        q = q + " cleaning"
+    elif previous and re.fullmatch(r"(?:for )?(?:men|women|furnished|unfurnished|fabric|leather|split|window)(?: only)?[. ]*", q):
+        q = previous + " " + q
+    if re.fullmatch(r"(?:i need |need |please |my )*ac(?: service| servicing)?[?.! ]*", q):
+        return result("Is your AC faulty (for example, not cooling), due for routine maintenance, or do you need installation or removal?", q, pending="ac")
+    if re.fullmatch(r"(?:please |my |a |the |i need |need )*(?:machine|appliance|equipment|something|it)(?: is)?(?: not working| broken| repair| service)?[?.! ]*", q):
+        return result("Which appliance or fixture needs attention, and what is the problem?", q, pending="machine")
+    if city == "All India":
+        return result("Choose your service city in the location selector above. Catalogue coverage and prices vary by city.")
+    # The main guide already implements grounded routing, safety rules and offer filtering.
+    if city == "Delhi NCR":
+        topics, route, question = ai_topics(q)
+        if question:
+            pending = "room" if route == "Room cleaning scope" else "ac" if has(q, r"\bac\b") else "machine" if route == "Machine repair" else ""
+            return result(question, q, pending=pending)
+        ids = list(dict.fromkeys(OFFERS.index(o) for t in topics for o in offers_for(t, q)))[:5]
+        if ids:
+            return result("I found these catalogue options. Check the recorded inclusions, exclusions, add-on status and official listing before choosing.", q, ids)
+        if route in {"Safety rule", "Unsupported request"} or unsupported_massage_area(q):
+            return result("I cannot confirm a suitable service for that request. I will not recommend unrelated or unnecessary work.", q)
+    # Directory-only listings do not have verified package scope or guided checkout.
+    # Require specific name-token overlap rather than generic 'repair'/'service' matches.
+    generic = set("service repair installation uninstallation cleaning clean home help need want please check up price time duration appliance machine not working broken fault leaking fix cost how much today tomorrow".split())
+    specific = words(q) - generic
+    candidates = []
+    if specific and city in CITIES:
+        for row in matches(city, q):
+            overlap = specific & words(normalize(row[1]))
+            if overlap and (len(specific) == 1 or len(overlap) >= min(2, len(specific))):
+                candidates.append(row)
+            if len(candidates) >= 4:
+                break
+    if candidates:
+        return result("These are related public directory listings, not confirmed exact package matches. Scope, final price and availability must be checked on Urban Company.", q, rows=candidates)
+    return result("I do not have a verified match. Can you describe the appliance, room or service and the exact work you need? I will not invent a package or price.", q)
+
+
+def render_service_chat(st, city):
+    from india_directory import ROOT
+    key = "uc_chat_history_" + city
+    ctx_key = "uc_chat_context_" + city
+    with st.expander("💬 Ask UC Service Assistant", expanded=st.session_state.get("uc_chat_open_" + city, False)):
+        st.caption("Independent demo · Service questions, prices, scope and comparisons · No account access")
+        history = st.session_state.setdefault(key, [])
+        if st.button("Clear chat", key="uc_chat_clear_" + city):
+            history.clear()
+            st.session_state.pop(ctx_key, None)
+        with st.form("uc_chat_form_" + city, clear_on_submit=True):
+            message = st.text_input("Ask a question", placeholder="AC service, kitna charge? Or describe your need", max_chars=300)
+            send = st.form_submit_button("Send", type="primary", use_container_width=True)
+        if send and message.strip():
+            st.session_state["uc_chat_open_" + city] = True
+            with st.spinner("Checking public catalogue details…"):
+                try:
+                    answer = assistant_reply(message, st.session_state.get(ctx_key), city)
+                except Exception:
+                    answer = {"text":"I could not check this request right now. Try the main guide or official catalogue.", "query":"", "offers":[], "rows":[], "pending":""}
+            shown = "[Contact details omitted]" if re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\b(?:\+91[\s-]*)?\d{10}\b", message) else message
+            history.append((shown, answer))
+            del history[:-6]
+            st.session_state[ctx_key] = answer
+        if not history:
+            st.info("Ask about a service, its cost, duration, inclusions or exclusions. You can ask a follow-up question.")
+        for j, (question, answer) in enumerate(history):
+            with st.chat_message("user"):
+                st.text(question)
+            with st.chat_message("assistant"):
+                st.write(answer["text"])
+                # Keep previous turns compact; full cards only for the latest answer.
+                if j != len(history) - 1:
+                    continue
+                for i in answer["offers"]:
+                    offer = OFFERS[i]
+                    with st.container(border=True):
+                        st.markdown("**" + offer.name + "**")
+                        st.write(f"{offer.basis}: ₹{offer.charge:,} · {duration(offer.minutes)}")
+                        st.write("Included: " + offer.scope)
+                        st.caption("Check / exclusions: " + offer.check)
+                        if offer.extra == "Add-on":
+                            st.warning("Add-on only; a base service may be required.")
+                        st.link_button("Official details: " + offer.name, SOURCES[offer.source], use_container_width=True)
+                        st.button("Continue to booking preview", key=f"uc_chat_preview_{i}", on_click=open_demo_checkout, args=(i,), use_container_width=True)
+                for i, row in enumerate(answer["rows"]):
+                    cat, name, price, time, slug = row
+                    st.markdown("**" + name + "**")
+                    st.write((price or "Price not recorded") + " · " + (time or "Duration not recorded"))
+                    st.caption("Scope and availability unconfirmed; check official listing.")
+                    st.link_button("Official listing: " + name, ROOT + slug, use_container_width=True)
+        st.caption("Session-only conversation. Do not enter personal details. Listed prices and times are snapshots, not live quotes or slots.")
+        st.link_button("Urban Company official website ↗", ROOT)
+
+
 def render():
     import streamlit as st
 
@@ -1046,9 +1189,11 @@ def render():
     aliases = {"Delhi NCR": "Delhi NCR · Faridabad, Gurugram, Noida, Ghaziabad", "Bangalore":"Bangalore · Bengaluru", "Mumbai":"Mumbai · Navi Mumbai, Thane", "Kolkata":"Kolkata · Calcutta"}
     city = st.selectbox("Service location", locations, format_func=lambda n: aliases.get(n, n), key="india_location", on_change=change_city)
     if city == "All India":
+        render_service_chat(st, city)
         national(st)
         return
     if city != "Delhi NCR":
+        render_service_chat(st, city)
         st.markdown("## Find a service in " + city)
         with st.form("india_query"):
             request = st.text_input("What do you need?", placeholder="Try AC repair, cleaning or a haircut", max_chars=300)
@@ -1064,12 +1209,13 @@ def render():
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.5 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.6 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
         if render_demo_checkout(st):
             return
     render_home_hero(st)
-    st.caption("MVP v2.9.5 · Simulated checkout only · No real booking or payment")
+    render_service_chat(st, city)
+    st.caption("MVP v2.9.6 · Simulated checkout only · No real booking or payment")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
