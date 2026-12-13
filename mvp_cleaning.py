@@ -1087,7 +1087,7 @@ def assistant_reply(message, context=None, city="Delhi NCR"):
         if exclude and ids:
             filtered = [i for i in ids if OFFERS[i].extra not in {"Add-on", "Bundle"}]
             if not filtered:
-                return result("None of the last guided options is documented as a standalone package without add-ons or bundles. I will not suggest an unrelated paid service.", previous, ids, rows)
+                return result("None of the last guided options is documented as a standalone package without add-ons or bundles. I will not suggest an unrelated paid service. You can describe a different requirement or check the official catalogue.", previous)
             return result("These are the standalone options from the last results. Verify scope and final charges on the official listing.", previous, filtered)
         if rank and ids:
             if has(q, r"\b(?:fastest|quickest|shortest)\b"):
@@ -1160,7 +1160,7 @@ def render_service_chat(st, city):
             history.clear()
             st.session_state.pop(ctx_key, None)
         with st.form("uc_chat_form_" + city, clear_on_submit=True):
-            message = st.text_input("Ask a question", placeholder="e.g. My AC is not cooling, or compare the first two options", max_chars=500)
+            message = st.text_input("Ask a question", placeholder="e.g. My AC is not cooling, or compare the options", max_chars=500)
             send = st.form_submit_button("Send", type="primary", use_container_width=True)
         if send and message.strip():
             st.session_state["uc_chat_open_" + city] = True
