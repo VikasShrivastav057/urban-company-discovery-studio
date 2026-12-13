@@ -8,7 +8,7 @@ from difflib import SequenceMatcher
 TERMS = {
     "ac": "a/c|a.c.|a.c|a c|aircon|air con|air conditioning|air conditioner|airconditioner|एसी|ए सी|aire acondicionado|ar condicionado|climatiseur|مكيف|空调|エアコン",
     "washing machine": "wm|w/m|w.m.|washingmachine|wash machine|washer|laundry machine|वाशिंग मशीन|वॉशिंग मशीन|kapde dhone ki machine|lavadora|lave linge|waschmaschine|غسالة|洗衣机|洗濯機",
-    "fridge": "refrigerator|refrig|frige|फ्रिज|फ्रिज़|फ्रीज|nevera|réfrigérateur|kühlschrank|ثلاجة|冰箱",
+    "fridge": "refrigerator|refrig|frige|frij|friz|फ्रिज|फ्रिज़|फ्रीज|nevera|réfrigérateur|kühlschrank|ثلاجة|冰箱",
     "water purifier": "ro|r.o.|r/o|reverse osmosis|waterpurifier|आरओ|आर ओ",
     "tv": "t.v.|t.v|television|ledtv|smarttv|टीवी|टेलीविजन|televisor|电视",
     "microwave": "micro wave|microwave oven|mw oven|माइक्रोवेव",
@@ -18,14 +18,16 @@ TERMS = {
     "air purifier": "airpurifier|air cleaner",
     "chimney": "kitchen hood|range hood|cooker hood|चिमनी",
     "repair": "rpr|repairs|repairing|fix|fixing|mend|kharab|khrab|theek karo|ठीक करना|मरम्मत|खराब|reparación|réparation|reparatur|reparo|تصليح|维修",
-    "not working": "nt wrking|not wrking|not workin|isn't working|isnt working|is not working|kaam nahi kar raha|kaam nhi kr rha|chal nahi raha|nahi chal raha|नहीं चल रहा|काम नहीं कर रहा",
-    "not cooling": "no cooling|cooling nahi ho rahi|thanda nahi kar raha|cooling nhi ho rhi|ठंडा नहीं कर रहा",
-    "service": "svc|srvc|serv|servicing|sarvis|सर्विस",
+    "not working": "nt wrking|not wrking|not workin|isn't working|isnt working|is not working|kaam nahi kar raha|kaam nahi kar rahi|kaam nhi kr rha|chal nahi raha|nahi chal raha|नहीं चल रहा|काम नहीं कर रहा",
+    "not cooling": "no cooling|cooling nahi ho rahi|thanda nahi kar raha|thanda nhi kar raha|thanda nahi ho raha|cooling nhi ho rhi|ठंडा नहीं कर रहा",
+    "service": "svc|srvc|serv|servicing|serviceing|servise|servcing|sarvis|सर्विस",
     "installation": "instal|install|fitting service|लगवाना|इंस्टॉलेशन",
     "uninstallation": "uninstall|un install|deinstallation|dismantling",
-    "cleaning": "clng|cln|cleanng|safai|safaai|safayi|safai karni hai|सफाई|सफ़ाई|limpieza|nettoyage|reinigung|limpeza|تنظيف|清洁|சுத்தம்|సఫాయి|સફાઈ|পরিষ্কার",
+    "cleaning": "clng|cln|cleanng|safai|safaai|safayi|saaf karwana hai|saaf karwana|saaf karna hai|saaf karna|saaf karwani hai|safai karwani hai|साफ करवाना है|साफ करना है|safai karni hai|सफाई|सफ़ाई|limpieza|nettoyage|reinigung|limpeza|تنظيف|清洁|சுத்தம்|సఫాయి|સફાઈ|পরিষ্কার",
+    "living room": "baithak|bethak|drawing room|बैठक|ड्राइंग रूम",
+    "not draining": "pani nahi nikal raha|paani nahi nikal raha|pani nhi nikal raha|पानी नहीं निकल रहा",
     "home": "ghar|ghr|घर|casa|maison|வீடு|ఇల్లు|ઘર|বাড়ি",
-    "home cleaning": "housekeeping cleaning|homecleaning|housecleaning|ghar ki safai|ghr ki safai|घर की सफाई|घर की सफ़ाई|house cleaning|clean my house|clean my flat|clean my home",
+    "home cleaning": "housekeeping cleaning|homecleaning|housecleaning|ghar ki safai karwani hai|ghar ki safai karni hai|ghar ki safai|ghr ki safai|घर की सफाई|घर की सफ़ाई|house cleaning|clean my house|clean my flat|clean my home",
     "full apartment cleaning": "fullhousecleaning|fullhomecleaning|poore ghar ki safai|pure ghar ki safai|पूरे घर की सफाई",
     "bathroom": "bath rm|bathrm|wash room|washroom|restroom|बाथरूम|स्नानघर|baño|salle de bain",
     "kitchen": "rasoi|रसोई|किचन|cocina|cuisine|küche|مطبخ",
@@ -53,7 +55,7 @@ TERMS = {
     "upper body massage": "ubm|ub massage|upperbodymassage|upperbodymassge|upperbodymasage|upper body msg|upperbody msg|upper body massg",
     "full body massage": "fbm|fullbodymassage|full body msg",
     "deep tissue massage": "dtm|deep tissue msg|deeptissuemassage",
-    "shoulder massage": "shoulder msg|shouldermassage|kandhe ki malish",
+    "shoulder massage": "shoulder msg|shouldermassage|kandhe ki malish|kandhe ki maalish|कंधे की मालिश",
     "back massage": "back msg|backmassage|पीठ की मालिश",
     "neck": "gardan|गर्दन", "shoulder": "kandha|kandhe|कंधा|कंधे",
     "men": "gents|male|पुरुष", "women": "ladies|female|महिला",
@@ -98,6 +100,9 @@ def normalize(raw):
     s=re.sub(r"\b[a-z]{5,22}\b",lambda m:spelling(m[0]),s)
     s=RX.sub(lambda m:LOOKUP[m[0]],s)
     s=s.replace(" की cleaning"," cleaning")
+    s=re.sub(r"\b(?:mujhe|chahiye|karwana hai|karwani hai|karna hai|karni hai)\b", " ", s)
+    s=re.sub(r"\b(?:se|ki|ka) (?=not draining\b|cleaning\b)", "", s)
+    s=re.sub(r"\bhome cleaning\b", "full apartment cleaning", s) if re.fullmatch(r"\s*home cleaning\s*", s) else s
     s=re.sub(r"\b(?:bathroom|kitchen|home) ki cleaning\b",lambda m:m[0].replace(" ki "," "),s)
     if "bhk apartment" in s and "cleaning" in s and not re.search(r"\b(?:kitchen|bathroom|sofa|carpet|bedroom)\b",s):
         s=s.replace("bhk apartment","bhk full apartment")
