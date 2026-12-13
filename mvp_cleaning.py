@@ -755,151 +755,130 @@ def render():
     st.markdown(UC_STYLE, unsafe_allow_html=True)
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
     st.markdown(f'<div class="uc-top-chips"><span class="uc-chip">Delhi NCR</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
-    st.markdown("""<style>
-.uc-main-hero{min-height:0;grid-template-columns:2fr 1fr}
-.uc-main-hero-copy{padding:16px 23px}
-.uc-main-hero h1{font-size:30px!important;margin:0!important;padding:0!important}
-.uc-main-hero-art{min-height:0}
-.uc-hero-benefits,.uc-hero-action,.uc-ai-pill{display:none!important}
-.st-key-uc_search [data-testid="stForm"]{background:linear-gradient(115deg,#f6f2ff,#fff 78%)!important;border:1px solid #d9ccf5!important;padding:clamp(14px,2vw,24px);box-shadow:0 5px 18px #44227a0c}
-.st-key-uc_search h2{font-size:clamp(21px,3vw,27px)!important;line-height:1.2!important;padding:0!important;margin:0!important;color:#241838!important}
-.st-key-uc_search textarea{background:white!important;font-size:16px!important}
-.st-key-uc_search [data-testid="stTextArea"] textarea{background:white!important}
-.st-key-uc_search textarea:focus{box-shadow:inset 0 0 0 2px #7042bf}
-.st-key-uc_search button{min-height:44px}
-.st-key-uc_search [data-testid="stFormSubmitButton"] button:hover{background:#502395!important}
-@media(max-width:640px){.uc-main-hero{grid-template-columns:1fr}.uc-main-hero-art,.uc-main-hero p{display:none}.uc-main-hero-copy{padding:12px 16px}}
-</style>""", unsafe_allow_html=True)
     render_home_hero(st)
-    render_previous_bookings(st)
-    # Reserve space above the carousel so its fragment can populate the input before widget creation.
-    search_panel = st.container(key="uc_search")
-    results_panel = st.container()
-    categories_panel = st.container()
     render_featured(st)
-    st.caption("MVP v2.9.2 · No bookings or account actions · No obligation to buy")
+    st.caption("MVP v2.9.1 · No bookings or account actions · No obligation to buy")
+    render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
     if category not in CATEGORY_TOPICS:
         category = None
-    with categories_panel:
-        with st.expander("Explore service categories", expanded=False):
-            st.caption("Choose a category, then tell the AI what you actually need. You can also search across all services.")
-            st.button(("✓ " if category == "Carpentry & painting" else "") + "Carpentry & painting", key="category_carpentry_painting", on_click=set_category, args=("Carpentry & painting",), use_container_width=True, type="primary" if category == "Carpentry & painting" else "secondary")
-            assets = Path(__file__).resolve().parent / "assets"
-            for start in range(0, len(CATEGORY_CARDS), 3):
-                cols = st.columns(3)
-                for col, (label, filename, example) in zip(cols, CATEGORY_CARDS[start:start+3]):
-                    with col:
-                        image_path = assets / filename
-                        if image_path.is_file():
-                            st.image(str(image_path), use_container_width=True)
-                        st.button(("✓ " if category == label else "") + label, key=f"category_{filename}", on_click=set_category, args=(label,), use_container_width=True, type="primary" if category == label else "secondary")
-    with search_panel:
-        if category:
-            st.markdown(f'<div class="uc-category-selected"><span class="uc-status">SELECTED CATEGORY</span><h3>{escape(category)}</h3><p>{escape(CATEGORY_QUESTIONS[category])}</p></div>', unsafe_allow_html=True)
-            st.button("← All services / change category", key="clear_category_v21", on_click=set_category, args=(None,))
-        placeholder = next((hint for label, _, hint in CATEGORY_CARDS if label == category), "e.g. I need a back massage, my AC is not cooling, or clean two bathrooms.")
-        st.markdown('<div id="uc-find-service" aria-hidden="true"></div>', unsafe_allow_html=True)
-        with st.form("service_request", border=True):
-            st.markdown("<h2>What can we help you with?</h2>", unsafe_allow_html=True)
-            st.caption("Describe what you need to compare services, prices and duration.")
-            query = st.text_area(
-                "Describe your requirement", max_chars=500, key="service_input",
-                placeholder=placeholder, height=88,
-                help="Your requirement is sent to Groq when AI routing is available. Do not enter names, addresses, phone numbers or other personal details.",
-            )
-            submitted = st.form_submit_button("Get AI recommendations", type="primary", use_container_width=True)
-        if st.session_state.get("service_job"):
-            st.button("Clear search / start again", on_click=start_over)
-        elif not submitted and not category:
-            st.markdown("**Try an example**")
-            quick = st.columns(3)
-            for col, example in zip(quick, ("Shoulder massage", "Clean two bathrooms", "My AC is not cooling")):
-                col.button(example, key=f"quick_{example}", on_click=set_example, args=(example,), use_container_width=True)
-        st.caption("Catalogue snapshot, not live quotes. Verify details on the official listing.")
-    with results_panel:
-        featured_requested = st.session_state.pop("uc_featured_pending", False)
-        if submitted or featured_requested:
-            st.session_state["service_job"] = query.strip()
-            st.session_state["service_revision"] = st.session_state.get("service_revision", 0) + 1
-            if len(query.strip()) >= 3:
-                with st.spinner("Checking the service request…"):
-                    st.session_state["service_route"] = ai_topics(query.strip(), category)
-                    st.session_state["uc_result_category"] = category
-            else:
-                st.session_state["service_route"] = ([], "", "")
+    placeholder = next((hint for label, _, hint in CATEGORY_CARDS if label == category), "e.g. I need a back massage, my AC is not cooling, or clean two bathrooms.")
+    st.markdown('<div id="uc-find-service" aria-hidden="true"></div>', unsafe_allow_html=True)
+    with st.form("service_request", border=True):
+        st.markdown("### " + ("Tell us what you need in " + category if category else "What can we help you with?"))
+        query = st.text_area(
+            "Describe your requirement", max_chars=500, key="service_input",
+            placeholder=placeholder,
+            help="Your requirement is sent to Groq when AI routing is available. Do not enter names, addresses, phone numbers or other personal details.",
+        )
+        submitted = st.form_submit_button("Get AI recommendations →", type="primary", use_container_width=True)
+    with st.expander("Explore service categories", expanded=not bool(st.session_state.get("service_job"))):
+        st.caption("Choose a category, then tell the AI what you actually need. You can also search across all services.")
+        st.button(("✓ " if category == "Carpentry & painting" else "") + "Carpentry & painting", key="category_carpentry_painting", on_click=set_category, args=("Carpentry & painting",), use_container_width=True, type="primary" if category == "Carpentry & painting" else "secondary")
+        assets = Path(__file__).resolve().parent / "assets"
+        for start in range(0, len(CATEGORY_CARDS), 3):
+            cols = st.columns(3)
+            for col, (label, filename, example) in zip(cols, CATEGORY_CARDS[start:start+3]):
+                with col:
+                    image_path = assets / filename
+                    if image_path.is_file():
+                        st.image(str(image_path), use_container_width=True)
+                    st.button(("✓ " if category == label else "") + label, key=f"category_{filename}", on_click=set_category, args=(label,), use_container_width=True, type="primary" if category == label else "secondary")
+    if category:
+        st.markdown(f'<div class="uc-category-selected"><span class="uc-status">SELECTED CATEGORY</span><h3>{escape(category)}</h3><p>{escape(CATEGORY_QUESTIONS[category])}</p></div>', unsafe_allow_html=True)
+        st.button("← All services / change category", key="clear_category_v21", on_click=set_category, args=(None,))
+    st.caption("Catalogue snapshot, not live quotes. Verify details on the official listing.")
+    st.markdown('<div class="uc-steps"><span><b>01</b> Describe your need</span><span><b>02</b> Compare suitable options</span><span><b>03</b> Choose on Urban Company</span></div>', unsafe_allow_html=True)
+    if st.session_state.get("service_job"):
+        st.button("Clear search / start again", on_click=start_over)
+    elif not submitted and not category:
+        st.markdown("**Try a common request**")
+        quick = st.columns(3)
+        for col, example in zip(quick, ("Shoulder massage", "Clean two bathrooms", "My AC is not cooling")):
+            col.button(example, key=f"quick_{example}", on_click=set_example, args=(example,), use_container_width=True)
 
-        job = st.session_state.get("service_job")
-        if (submitted or featured_requested) and (not job or len(job) < 3):
-            st.warning("Enter a short description of what you need.")
-        elif job:
-            if MEDICAL_REQUEST.search(job):
-                st.info("It sounds like you may be describing a health symptom rather than requesting a specific home service. This guide cannot diagnose pain or recommend a massage as treatment. Please consult a qualified healthcare professional for persistent or concerning symptoms. If you only want a general relaxation service unrelated to treating pain, describe that service in a new search.")
-            elif account_action(job):
-                st.info("This guide cannot make or manage bookings. Use the official Urban Company website or app to do that yourself.")
-                st.link_button("Open Urban Company", HOME)
-            elif declines_request(job):
-                st.info("No paid service suggested for this request.")
-            else:
-                topics, route, clarification = st.session_state.get("service_route", (detect_topics(job), "Catalogue matching", ""))
-                from html import escape
-                st.markdown(f'<div class="uc-result-banner"><span class="uc-status">{escape(st.session_state.get("uc_result_category") or "ALL SERVICES")} · SERVICE GUIDE</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
-                if clarification:
-                    st.info(clarification)
-                elif not topics:
-                    if (not category or category == "Salon & spa") and unsupported_massage_area(job):
-                        st.info("You are looking for a massage focused on a specific body area. Our public catalogue does not document a standalone package for that area. Would you like to explore a broader wellness massage instead? Confirm the exact area with the provider before choosing.")
-                        choice = st.radio("How would you like to proceed?", ["Keep my specific requirement (no recommendation)", "Compare optional full-body wellness sessions"], key=f"area_choice_{st.session_state.get('service_revision', 0)}")
-                        if choice == "Compare optional full-body wellness sessions":
-                            st.warning("These are optional alternatives, not confirmed matches for the requested muscle. They are not treatment for pain or injury. No additional service is required.")
-                            for alternative in ("Relaxation massage", "Sports massage", "Deep tissue massage"):
-                                for offer in offers_for(alternative, job):
-                                    show_offer(st, offer, "area_alternative")
-                    elif (not category or category == "Salon & spa") and is_back_massage(job):
-                        st.info("A back-focused wellness listing exists, but an exact match to your stated requirements could not be confirmed. Explore optional related listings only if appropriate; do not assume they cover the requested area.")
-                        with st.expander("Compare optional related wellness services"):
-                            choice = st.radio("Which alternative would you like to explore?", ["General relaxation", "Head, neck and shoulder add-ons"], key=f"back_alternative_{st.session_state.get('service_revision', 0)}")
-                            alternative = "Relaxation massage" if choice == "General relaxation" else "Shoulder massage"
-                            st.caption("Optional alternatives only. Confirm the actual massage areas and current total with the official listing.")
-                            if alternative == "Shoulder massage":
-                                st.warning("These targeted options are add-ons, not verified standalone sessions.")
+    featured_requested = st.session_state.pop("uc_featured_pending", False)
+    if submitted or featured_requested:
+        st.session_state["service_job"] = query.strip()
+        st.session_state["service_revision"] = st.session_state.get("service_revision", 0) + 1
+        if len(query.strip()) >= 3:
+            with st.spinner("Checking the service request…"):
+                st.session_state["service_route"] = ai_topics(query.strip(), category)
+                st.session_state["uc_result_category"] = category
+        else:
+            st.session_state["service_route"] = ([], "", "")
+
+    job = st.session_state.get("service_job")
+    if (submitted or featured_requested) and (not job or len(job) < 3):
+        st.warning("Enter a short description of what you need.")
+    elif job:
+        if MEDICAL_REQUEST.search(job):
+            st.info("It sounds like you may be describing a health symptom rather than requesting a specific home service. This guide cannot diagnose pain or recommend a massage as treatment. Please consult a qualified healthcare professional for persistent or concerning symptoms. If you only want a general relaxation service unrelated to treating pain, describe that service in a new search.")
+        elif account_action(job):
+            st.info("This guide cannot make or manage bookings. Use the official Urban Company website or app to do that yourself.")
+            st.link_button("Open Urban Company", HOME)
+        elif declines_request(job):
+            st.info("No paid service suggested for this request.")
+        else:
+            topics, route, clarification = st.session_state.get("service_route", (detect_topics(job), "Catalogue matching", ""))
+            from html import escape
+            st.markdown(f'<div class="uc-result-banner"><span class="uc-status">{escape(st.session_state.get("uc_result_category") or "ALL SERVICES")} · SERVICE GUIDE</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
+            if clarification:
+                st.info(clarification)
+            elif not topics:
+                if (not category or category == "Salon & spa") and unsupported_massage_area(job):
+                    st.info("You are looking for a massage focused on a specific body area. Our public catalogue does not document a standalone package for that area. Would you like to explore a broader wellness massage instead? Confirm the exact area with the provider before choosing.")
+                    choice = st.radio("How would you like to proceed?", ["Keep my specific requirement (no recommendation)", "Compare optional full-body wellness sessions"], key=f"area_choice_{st.session_state.get('service_revision', 0)}")
+                    if choice == "Compare optional full-body wellness sessions":
+                        st.warning("These are optional alternatives, not confirmed matches for the requested muscle. They are not treatment for pain or injury. No additional service is required.")
+                        for alternative in ("Relaxation massage", "Sports massage", "Deep tissue massage"):
                             for offer in offers_for(alternative, job):
-                                show_offer(st, offer, "back_alternative")
-                    else:
-                        st.info("No verified package matched that request. Try adding the job or the item you need help with.")
-                    st.link_button("Browse relevant Urban Company listings", SOURCES[CATEGORY_SOURCES[category]] if category else source_hint(job))
+                                show_offer(st, offer, "area_alternative")
+                elif (not category or category == "Salon & spa") and is_back_massage(job):
+                    st.info("A back-focused wellness listing exists, but an exact match to your stated requirements could not be confirmed. Explore optional related listings only if appropriate; do not assume they cover the requested area.")
+                    with st.expander("Compare optional related wellness services"):
+                        choice = st.radio("Which alternative would you like to explore?", ["General relaxation", "Head, neck and shoulder add-ons"], key=f"back_alternative_{st.session_state.get('service_revision', 0)}")
+                        alternative = "Relaxation massage" if choice == "General relaxation" else "Shoulder massage"
+                        st.caption("Optional alternatives only. Confirm the actual massage areas and current total with the official listing.")
+                        if alternative == "Shoulder massage":
+                            st.warning("These targeted options are add-ons, not verified standalone sessions.")
+                        for offer in offers_for(alternative, job):
+                            show_offer(st, offer, "back_alternative")
                 else:
-                    revision = st.session_state["service_revision"]
-                    topic = topics[0]
-                    if len(topics) > 1:
-                        topic = st.selectbox("Which job should we focus on?", topics, key=f"service_topic_{revision}")
-                    st.markdown("### Your matching services")
-                    st.caption(topic + " · Review the options below; choose only what you need.")
-                    if topic == "Back massage":
-                        st.info("Back-focused wellness option. Confirm upper/lower-back scope on the official listing; this is not medical treatment.")
-                    order = st.selectbox("Sort results", SORT_OPTIONS, key="service_sort")
-                    extras = False
-                    if any(offer.topic == topic and offer.extra == "Bundle" for offer in OFFERS):
-                        extras = st.checkbox("Include bundles with extra services")
-                    matched = offers_for(topic, positive_request(job), extras, order)
-                    if matched and all(offer.extra == "Add-on" for offer in matched):
-                        st.warning("Only add-on matches are documented for this request. A base session may be required; the listed charges are not total session prices.")
-                    if topic in {"Deep bathroom cleaning", "Move-in bathroom cleaning"} and has(job, r"\b(?:[2-9]|two|three|four|five|six|seven|eight|nine|multiple)\s+(?:bathrooms?|washrooms?)\b"):
-                        st.info("The catalogue shows the listed single-service price and duration. Confirm the quantity and total for all bathrooms on the official listing.")
-                    if matched:
-                        st.markdown(f"**{len(matched)} option{'s' if len(matched) != 1 else ''} found**")
-                        # Use full-width cards on a phone; Streamlit stacks columns at narrow widths.
-                        for i in range(0, len(matched), 2):
-                            cols = st.columns(2) if len(matched[i:i+2]) > 1 else [st.container()]
-                            for col, offer in zip(cols, matched[i:i+2]):
-                                with col:
-                                    show_offer(st, offer, "matched")
-                    if not matched:
-                        st.info("No verified option matches those details.")
-                        st.link_button("Browse Urban Company listings", source_hint(job))
-                    else:
-                        st.caption("Dec 2026 catalogue snapshot. Prices are in INR. Service duration is different from appointment availability. Use the official listing to check current totals and slots.")
+                    st.info("No verified package matched that request. Try adding the job or the item you need help with.")
+                st.link_button("Browse relevant Urban Company listings", SOURCES[CATEGORY_SOURCES[category]] if category else source_hint(job))
+            else:
+                revision = st.session_state["service_revision"]
+                topic = topics[0]
+                if len(topics) > 1:
+                    topic = st.selectbox("Which job should we focus on?", topics, key=f"service_topic_{revision}")
+                st.markdown("### Your matching services")
+                st.caption(topic + " · Review the options below; choose only what you need.")
+                if topic == "Back massage":
+                    st.info("Back-focused wellness option. Confirm upper/lower-back scope on the official listing; this is not medical treatment.")
+                order = st.selectbox("Sort results", SORT_OPTIONS, key="service_sort")
+                extras = False
+                if any(offer.topic == topic and offer.extra == "Bundle" for offer in OFFERS):
+                    extras = st.checkbox("Include bundles with extra services")
+                matched = offers_for(topic, positive_request(job), extras, order)
+                if matched and all(offer.extra == "Add-on" for offer in matched):
+                    st.warning("Only add-on matches are documented for this request. A base session may be required; the listed charges are not total session prices.")
+                if topic in {"Deep bathroom cleaning", "Move-in bathroom cleaning"} and has(job, r"\b(?:[2-9]|two|three|four|five|six|seven|eight|nine|multiple)\s+(?:bathrooms?|washrooms?)\b"):
+                    st.info("The catalogue shows the listed single-service price and duration. Confirm the quantity and total for all bathrooms on the official listing.")
+                if matched:
+                    st.markdown(f"**{len(matched)} option{'s' if len(matched) != 1 else ''} found**")
+                    # Use full-width cards on a phone; Streamlit stacks columns at narrow widths.
+                    for i in range(0, len(matched), 2):
+                        cols = st.columns(2) if len(matched[i:i+2]) > 1 else [st.container()]
+                        for col, offer in zip(cols, matched[i:i+2]):
+                            with col:
+                                show_offer(st, offer, "matched")
+                if not matched:
+                    st.info("No verified option matches those details.")
+                    st.link_button("Browse Urban Company listings", source_hint(job))
+                else:
+                    st.caption("Dec 2026 catalogue snapshot. Prices are in INR. Service duration is different from appointment availability. Use the official listing to check current totals and slots.")
 
     st.markdown("### Your comparison shortlist")
     st.caption("Save up to three options with + Compare. Nothing is booked or added to a cart.")
