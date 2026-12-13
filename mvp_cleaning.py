@@ -287,7 +287,37 @@ def duration(minutes):
     ) if part)
 
 
-def show_offer(st, offer):
+def saved_ids(st):
+    return st.session_state.setdefault("uc_saved_offers", [])
+
+
+def toggle_saved(index):
+    import streamlit as st
+    selected = saved_ids(st)
+    if index in selected:
+        selected.remove(index)
+    elif len(selected) < 3:
+        selected.append(index)
+
+
+def comparison_rows(offers):
+    return [{"Service": o.name, "Catalogue": o.catalogue or "UC", "Listed charge": f"{o.basis}: ₹{o.charge:,}", "Duration": duration(o.minutes), "Included": o.scope, "Check first": o.check, "Package type": o.extra or "Standard listing", "Official listing": SOURCES[o.source]} for o in offers]
+
+
+def compare_offers(st, offers):
+    from html import escape
+    if not offers:
+        return
+    cols = st.columns(len(offers))
+    for col, o in zip(cols, offers):
+        with col:
+            st.markdown(f'<div class="uc-compare"><div class="uc-offer-tag">{escape(o.extra or "Standard listing")}</div><h4>{escape(o.name)}</h4><small>{escape(o.basis)}</small><div class="uc-compare-price">₹{o.charge:,}</div><p>{escape(duration(o.minutes))}</p><hr><b>Included</b><p>{escape(o.scope)}</p><b>Check before choosing</b><p>{escape(o.check)}</p></div>', unsafe_allow_html=True)
+            st.link_button("Official details ↗", SOURCES[o.source], use_container_width=True)
+    st.caption("Compare like-for-like scope. Add-ons and check-up charges are not total service prices.")
+
+
+def show_offer(st, offer, context="result"):
+
     from html import escape
     with st.container(border=True):
         badges = " · ".join(filter(None, (offer.catalogue, offer.extra))) or "Urban Company public catalogue"
@@ -298,7 +328,12 @@ def show_offer(st, offer):
         st.markdown("**What's included**")
         st.write(offer.scope)
         st.markdown(f'<div class="uc-caveat"><strong>Before choosing</strong><br>{escape(offer.check)}</div>', unsafe_allow_html=True)
-        st.link_button("View official service →", SOURCES[offer.source], use_container_width=True)
+        st.caption("Public catalogue snapshot · Verify current price and availability")
+        index = OFFERS.index(offer)
+        saved = index in saved_ids(st)
+        a, b = st.columns([3, 2])
+        a.link_button("View official service ↗", SOURCES[offer.source], use_container_width=True)
+        b.button("✓ Saved" if saved else "+ Compare", key=f"uc_save_{context}_{index}", on_click=toggle_saved, args=(index,), disabled=not saved and len(saved_ids(st)) >= 3, use_container_width=True)
 
 
 UC_STYLE = """
@@ -331,6 +366,7 @@ UC_STYLE = """
 .uc-footer {border-top:1px solid #e4e4e7;padding-top:16px;margin-top:24px;color:#676770;font-size:12px;line-height:1.6;}
 [data-testid="stImage"] img {border-radius:12px;object-fit:cover;}
 @media(max-width:640px){[data-testid="stMainBlockContainer"]{padding-left:1rem;padding-right:1rem;padding-top:1rem;}.uc-hero{padding:22px 19px;border-radius:16px;}.uc-brand{font-size:18px;}.uc-hero h1{font-size:33px;}.uc-metric strong{font-size:17px;}.uc-hero p{font-size:14px;}}
+.uc-steps{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;background:white;border:1px solid #e6e5eb;padding:15px 18px;border-radius:14px;font-size:13px;color:#403b4b;margin:8px 0 18px;}.uc-steps b{color:#663ab6;background:#f0eafd;border-radius:7px;padding:5px 8px;margin-right:5px;}.uc-result-banner{border-left:4px solid #663ab6;border-radius:0 12px 12px 0;background:#f0ebfc;padding:16px 20px;margin-top:14px;}.uc-result-banner h3{color:#201936;font-size:21px;overflow-wrap:anywhere;margin:5px 0;}.uc-result-banner p{font-size:13px;color:#54496c;margin:0;}.uc-status{font-weight:750;font-size:11px;letter-spacing:1.4px;color:#6038ac;}.uc-compare{background:white;border:1px solid #e3deeb;padding:17px;border-radius:14px;font-size:14px;overflow-wrap:anywhere;}.uc-compare h4{font-size:18px;line-height:1.3;color:#17171c;}.uc-compare p{color:#504b5b;line-height:1.5;}.uc-compare-price{font-weight:800;font-size:26px;color:#17171c;}.uc-compare small{color:#625a70;}.uc-compare hr{border:0;border-top:1px solid #e6e2eb;}.uc-compare b{color:#292136;}.uc-metric{overflow-wrap:anywhere;}.uc-offer-title{overflow-wrap:anywhere;}
 </style>
 """
 
@@ -348,6 +384,8 @@ CATEGORY_CARDS = (
 def set_example(text):
     import streamlit as st
     st.session_state["service_input"] = text
+    st.session_state.pop("service_job", None)
+    st.session_state.pop("service_route", None)
 
 
 def start_over():
@@ -449,7 +487,7 @@ def render():
     st.markdown(UC_STYLE, unsafe_allow_html=True)
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
     st.markdown(f'<div class="uc-hero"><div class="uc-kicker">Help Me Choose · AI service guide</div><h1>Home services, made simple.</h1><p>Tell us what you need. Find the right service, compare what is included, and check the charges and duration before deciding.</p><span class="uc-chip">Delhi NCR catalogue</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
-    st.caption("MVP v1.8 · No bookings or account actions · No obligation to buy")
+    st.caption("MVP v1.9 · No bookings or account actions · No obligation to buy")
     with st.form("service_request", border=True):
         st.markdown("### What can we help you with?")
         query = st.text_area(
@@ -459,6 +497,7 @@ def render():
         )
         submitted = st.form_submit_button("Find my service →", type="primary", use_container_width=True)
     st.caption("Catalogue snapshot, not live quotes. Verify details on the official listing.")
+    st.markdown('<div class="uc-steps"><span><b>01</b> Describe your need</span><span><b>02</b> Compare suitable options</span><span><b>03</b> Choose on Urban Company</span></div>', unsafe_allow_html=True)
     with st.expander("Explore service categories", expanded=not bool(st.session_state.get("service_job")) and not submitted):
         st.caption("Choose an example to fill the search box, then select Find my service.")
         assets = Path(__file__).resolve().parent / "assets"
@@ -472,6 +511,11 @@ def render():
                     st.button(label, key=f"category_{filename}", on_click=set_example, args=(example,), use_container_width=True)
     if st.session_state.get("service_job"):
         st.button("Clear search / start again", on_click=start_over)
+    elif not submitted:
+        st.markdown("**Try a common request**")
+        quick = st.columns(3)
+        for col, example in zip(quick, ("Shoulder massage", "Clean two bathrooms", "My AC is not cooling")):
+            col.button(example, key=f"quick_{example}", on_click=set_example, args=(example,), use_container_width=True)
 
     if submitted:
         st.session_state["service_job"] = query.strip()
@@ -495,7 +539,8 @@ def render():
             st.info("No paid service suggested for this request.")
         else:
             topics, route, clarification = st.session_state.get("service_route", (detect_topics(job), "Catalogue matching", ""))
-            st.caption(route)
+            from html import escape
+            st.markdown(f'<div class="uc-result-banner"><span class="uc-status">SERVICE MATCH</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
             if clarification:
                 st.info(clarification)
             elif not topics:
@@ -506,7 +551,7 @@ def render():
                         st.warning("These are optional alternatives, not confirmed matches for the requested muscle. They are not treatment for pain or injury. No additional service is required.")
                         for alternative in ("Relaxation massage", "Sports massage", "Deep tissue massage"):
                             for offer in offers_for(alternative, job):
-                                show_offer(st, offer)
+                                show_offer(st, offer, "area_alternative")
                 elif is_back_massage(job):
                     st.info("A back-focused wellness listing exists, but an exact match to your stated requirements could not be confirmed. Explore optional related listings only if appropriate; do not assume they cover the requested area.")
                     with st.expander("Compare optional related wellness services"):
@@ -516,7 +561,7 @@ def render():
                         if alternative == "Shoulder massage":
                             st.warning("These targeted options are add-ons, not verified standalone sessions.")
                         for offer in offers_for(alternative, job):
-                            show_offer(st, offer)
+                            show_offer(st, offer, "back_alternative")
                 else:
                     st.info("No verified package matched that request. Try adding the job or the item you need help with.")
                 st.link_button("Browse relevant Urban Company listings", source_hint(job))
@@ -538,21 +583,57 @@ def render():
                     st.warning("Only add-on matches are documented for this request. A base session may be required; the listed charges are not total session prices.")
                 if topic in {"Deep bathroom cleaning", "Move-in bathroom cleaning"} and has(job, r"\b(?:[2-9]|two|three|four|five|six|seven|eight|nine|multiple)\s+(?:bathrooms?|washrooms?)\b"):
                     st.info("The catalogue shows the listed single-service price and duration. Confirm the quantity and total for all bathrooms on the official listing.")
-                for offer in matched:
-                    show_offer(st, offer)
+                if matched:
+                    st.markdown(f"**{len(matched)} option{'s' if len(matched) != 1 else ''} found**")
+                    # Use full-width cards on a phone; Streamlit stacks columns at narrow widths.
+                    for i in range(0, len(matched), 2):
+                        cols = st.columns(2) if len(matched[i:i+2]) > 1 else [st.container()]
+                        for col, offer in zip(cols, matched[i:i+2]):
+                            with col:
+                                show_offer(st, offer, "matched")
                 if not matched:
                     st.info("No verified option matches those details.")
                     st.link_button("Browse Urban Company listings", source_hint(job))
                 else:
                     st.caption("Dec 2026 catalogue snapshot. Prices are in INR. Service duration is different from appointment availability. Use the official listing to check current totals and slots.")
 
-    with st.expander("Browse covered jobs"):
-        st.caption(f"{len(OFFERS)} curated service options · {len(TOPICS)} job types · prices and availability vary by location and time.")
-        topic = st.selectbox("Select a service", TOPICS, index=None, key="service_browse")
-        if topic:
-            for offer in offers_for(topic):
-                show_offer(st, offer)
-            st.caption("Catalogue snapshot. Check the official listing for current charges and slots.")
+    st.markdown("### Your comparison shortlist")
+    st.caption("Save up to three options with + Compare. Nothing is booked or added to a cart.")
+    indices = [i for i in saved_ids(st) if isinstance(i, int) and 0 <= i < len(OFFERS)]
+    if indices:
+        for index in indices:
+            st.button("Remove " + OFFERS[index].name, key=f"remove_saved_{index}", on_click=toggle_saved, args=(index,))
+        compare_offers(st, [OFFERS[i] for i in indices])
+    else:
+        st.info("No services saved yet. Add options from your results or the service catalogue.")
+    with st.expander("Browse the complete service catalogue"):
+        st.caption(f"{len(OFFERS)} curated options · {len(TOPICS)} job types. Prices and availability vary.")
+        keyword = st.text_input("Search service names or categories", key="catalogue_filter", placeholder="e.g. sofa, facial, AC")
+        group_sources = {
+            "All services": None,
+            "Salon & wellness": {"spa_w", "spa_m", "massage_standard", "salon_m", "salon_w", "salon_prime"},
+            "Home & furniture cleaning": {"bath", "kitchen", "home", "upholstery"},
+            "AC & appliance repair": {"ac", "washer", "fridge", "ro", "geyser", "microwave", "tv"},
+            "Plumbing & electrical": {"plumber", "electrician"},
+            "Carpentry & painting": {"carpenter", "painting"},
+            "Pest control": {"pest", "ants", "termite"},
+        }
+        group = st.selectbox("Category", list(group_sources), key="catalogue_group")
+        keys = group_sources[group]
+        available = [o for o in OFFERS if (keys is None or o.source in keys or (group == "AC & appliance repair" and o.topic.startswith("AC ")) or (group == "Salon & wellness" and o.topic == "Relaxation massage")) and (not keyword.strip() or keyword.strip().casefold() in (o.name + " " + o.topic + " " + o.scope).casefold())]
+        st.caption(f"{len(available)} catalogue options")
+        available_topics = list(dict.fromkeys(o.topic for o in available))
+        if available_topics:
+            topic = st.selectbox("Select a service requirement", available_topics, index=None, key="service_browse_v19")
+            if topic:
+                for offer in available:
+                    if offer.topic == topic:
+                        show_offer(st, offer, "catalogue")
+        else:
+            st.info("No catalogue items matched. Try a different search or category.")
+    with st.expander("About this service guide"):
+        st.write("This independent NextLeap prototype uses a curated Urban Company Delhi NCR catalogue and Groq AI for intent routing. It never books services, changes accounts or invents prices. Charges and scope come from the saved catalogue; availability is not live.")
+        st.write("If the assistant cannot find an exact match, it may ask a clarifying question, show an official source, or offer clearly labelled optional alternatives. You can always decline.")
     st.markdown('<div class="uc-footer">Independent educational prototype inspired by Urban Company. Prices, inclusions and appointment availability are subject to confirmation. No payment, booking or customer account access is provided.</div>', unsafe_allow_html=True)
     left, right = st.columns(2)
     left.link_button("← Back to Discovery Studio", "https://urban-company-discovery-studio.streamlit.app/", use_container_width=True)
