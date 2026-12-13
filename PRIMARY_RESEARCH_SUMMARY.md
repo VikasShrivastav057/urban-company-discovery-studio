@@ -39,6 +39,21 @@ Six of eight meet six-month recency on reported dates, covering home cleaning, m
 
 C6 is consistent with the target segment: reported repeat within 90 days, considered a local provider and experienced selection friction. The reason for returning (service professional) shows that dissatisfaction does not necessarily prevent repeat use. C7 is a useful contrasting repeat case: reported returning for different repair needs due to availability, did not struggle with selection, and considers local providers depending on need. AI interest is stated preference, not tested impact. C8 is a reported non-repeater who switched to a local provider and experienced app complexity; the timing of the subsequent service need is not recorded. The recency, sample-size and repeat-outcome diversity checks are satisfied on the reported information. C6/C7 qualitative follow-ups are now recorded; narrow segment membership for every participant is not fully established (particularly timing of subsequent need and consideration of local providers), nor are exclusions such as warranty/redos explicitly verified. These are researcher-reported responses, not independently verified transactions. Three real-task MVP user tests remain separate.
 
+
+### Final follow-up on subsequent service needs
+Researcher-reported answers; preserve ambiguity rather than infer eligible completed bookings.
+
+| Participant | Another need within 90 days | Service or response | New work versus warranty/rework |
+|---|---|---|---|
+| C2 | Yes | Maybe (specific service unknown) | Not applicable; no repeat reported yet |
+| C3 | Yes | Same massage | "No- Same"; unclear whether fresh massage appointment or rework |
+| C5 | Yes | Salon | "No Same"; unclear whether fresh salon appointment or rework |
+| C6 | Yes | Haircut | No; clarify whether fresh haircut or correction/warranty visit |
+| C7 | Yes | Cleaning | Yes, new work |
+| C8 | No | Local provider (provider, not service category) | Not applicable; timing of local-provider use not established |
+
+Five reported a subsequent need within 90 days; C8 explicitly did not. Same-category fresh paid services can count as eligible repeats; warranty visits and redos do not. C3/C5/C6 need clarification before their reported repeat bookings can be treated as qualifying completions. C7 explicitly reports new work. C8 remains a useful non-repeat comparison, but cannot be counted as a confirmed member of the narrower segment requiring another need within 90 days. C2's specific need and local-provider consideration remain unclear. The six recent interview records cover both reported booking outcomes, not a verified cohort of six narrow-segment members or a measured eligible repeat-completion rate. Do not reinterpret these responses as verified transaction data.
+
 ## Opportunity
 When an eligible returning customer has another genuine home-service need, guided matching may reduce selection friction relative to manual navigation or calling a local provider. This is a hypothesis, not a validated causal driver or measured lift. Do not recommend work that is not needed.
 
