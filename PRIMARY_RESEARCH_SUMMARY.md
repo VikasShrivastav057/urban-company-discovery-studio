@@ -11,7 +11,7 @@ Source: saved Canva research slides and researcher-supplied survey/interview sum
 ## Interviews
 Researcher summary: 7 conversations, 5 reporting completed services. All 5 used AC services; 2 also used salon services. Three used UC occasionally; two booked 5–7 times a year. Themes included confusing service choices, urgent local availability, and trust or cost uncertainty.
 ### Updated follow-up eligibility check (December 2026; researcher-reported)
-Seven anonymous service-user records were provided in the updated follow-up. This supersedes the earlier five-row follow-up, including corrected lifetime totals for C3 and C5. The original interview summary above describes the earlier research stage, not seven eligible interviews. Dates are approximate; the category is the last service, not all services ever used.
+Eight anonymous service-user records were provided. This supersedes the earlier five- and seven-row follow-ups. Dates are approximate; the category is the last service, not all services ever used.
 
 | Anonymous participant | Last completed service | Last category | Lifetime completed bookings | Reported repeat within 90 days | Six-month recency |
 |---|---|---|---:|---|---|
@@ -22,8 +22,13 @@ Seven anonymous service-user records were provided in the updated follow-up. Thi
 | C5 | About September 2026 | Salon and spa | 3 | Yes | Meets |
 | C6 | About August 2026 | Salon | 2 | Yes | Meets |
 | C7 | About September 2026 | Electrician | 2 | Yes; different repair needs | Meets |
+| C8 | About July 2026 | Home cleaning | 1 | No; switched to local provider | Meets |
 
-Five of seven meet the six-month recency requirement, covering home cleaning, massage, salon/spa and electrical services. Their reported lifetime completed bookings total 15. Four report repeat bookings and one has not yet reached the 90-day observation limit. No eligible participant has confirmed non-repeat after a full 90-day window. C1 and C4 are supplemental context, not recent eligible interviewees. To meet the brief's outcome diversity requirement, recruit one additional eligible non-repeater (six recent participants in total), preferably someone who had another genuine service need but chose a local provider or struggled to select a service. Confirm target-segment fit and that the repeat bookings were eligible completed services rather than redos or warranty visits. The updated records establish recency and reported booking counts, not proof that C6/C7 completed full interviews; collect their interview answers if not already recorded. These are researcher-provided self-reports, not independently verified transaction data. No customer-level results may be invented.
+Six of eight meet six-month recency on reported dates, covering home cleaning, massage, salon/spa and electrical services. Their reported lifetime completed bookings total 16. Four report repeat bookings, one has an incomplete 90-day window, and one confirms no repeat after an elapsed 90-day window. C1 and C4 remain supplemental context only.
+
+**C8 qualitative follow-up (researcher-reported):** Completed home cleaning about five months ago; one completed booking in total. Reason for not returning: dissatisfied; described the app as very complicated with very few services. Chose a local provider instead. A more user-friendly app would encourage a return. This supports the selection-friction hypothesis in one real reported case, but limited perceived service availability and dissatisfaction are distinct potential barriers. No proof of causality or lift.
+
+The recency, sample-size and repeat-outcome diversity checks are satisfied on the reported information. Confirm full interviews and target-segment fit for counted participants, particularly C6/C7; confirm eligible repeat completions rather than redos/warranty visits. These are researcher-reported responses, not independently verified transactions. Three real-task MVP user tests remain separate.
 
 ## Opportunity
 When an eligible returning customer has another genuine home-service need, guided matching may reduce selection friction relative to manual navigation or calling a local provider. This is a hypothesis, not a validated causal driver or measured lift. Do not recommend work that is not needed.
