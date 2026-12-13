@@ -13,7 +13,7 @@ SOURCES = {
     "spa_m": f"{ROOT}/delhi-ncr-massage-for-men-luxe",
     "salon_m": f"{ROOT}/delhi-ncr-mens-grooming",
     "salon_w": f"{ROOT}/delhi-ncr-women-hair-services",
-    "ac": f"{ROOT}/delhi-ncr-ac-service-repair/",
+    "ac": f"{ROOT}/delhi-ncr-ac-service-repair",
     "washer": f"{ROOT}/delhi-ncr-washing-machine-repair",
     "fridge": f"{ROOT}/delhi-ncr-refrigerator-repair",
     "plumber": f"{ROOT}/delhi-ncr-plumbers",
