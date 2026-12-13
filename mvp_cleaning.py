@@ -1245,12 +1245,12 @@ def render():
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.12 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.13 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
         if render_demo_checkout(st):
             return
     render_home_hero(st)
-    st.caption("MVP v2.9.12 · Simulated checkout only · No real booking or payment")
+    st.caption("MVP v2.9.13 · Simulated checkout only · No real booking or payment")
     from html import escape
     category = st.session_state.get("uc_selected_category")
     if category not in CATEGORY_TOPICS:
@@ -1259,6 +1259,7 @@ def render():
     with st.expander("Explore featured services", expanded=not bool(st.session_state.get("service_job"))):
         render_featured(st)
 
+    st.markdown('<div class="uc-steps"><span><b>01</b> Describe your need</span><span><b>02</b> Compare suitable options</span><span><b>03</b> Choose on Urban Company</span></div>', unsafe_allow_html=True)
     st.markdown('<div id="uc-find-service" aria-hidden="true"></div>', unsafe_allow_html=True)
     with st.form("service_request", border=True):
         st.markdown("### " + ("Tell us what you need in " + category if category else "What can we help you with?"))
@@ -1455,7 +1456,6 @@ def render():
         st.markdown(f'<div class="uc-category-selected"><span class="uc-status">SELECTED CATEGORY</span><h3>{escape(category)}</h3><p>{escape(CATEGORY_QUESTIONS[category])}</p></div>', unsafe_allow_html=True)
         st.button("← All services / change category", key="clear_category_v21", on_click=set_category, args=(None,))
     st.caption("Catalogue snapshot, not live quotes. Verify details on the official listing.")
-    st.markdown('<div class="uc-steps"><span><b>01</b> Describe your need</span><span><b>02</b> Compare suitable options</span><span><b>03</b> Choose on Urban Company</span></div>', unsafe_allow_html=True)
     if st.session_state.get("service_job"):
         st.button("Clear search / start again", on_click=start_over)
 
