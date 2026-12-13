@@ -313,7 +313,82 @@ def compare_offers(st, offers):
         with col:
             st.markdown(f'<div class="uc-compare"><div class="uc-offer-tag">{escape(o.extra or "Standard listing")}</div><h4>{escape(o.name)}</h4><small>{escape(o.basis)}</small><div class="uc-compare-price">₹{o.charge:,}</div><p>{escape(duration(o.minutes))}</p><hr><b>Included</b><p>{escape(o.scope)}</p><b>Check before choosing</b><p>{escape(o.check)}</p></div>', unsafe_allow_html=True)
             st.markdown(f'<a class="uc-official-link" href="{escape(SOURCES[o.source], quote=True)}" target="_blank" rel="noopener noreferrer">Official details ↗</a>', unsafe_allow_html=True)
+            st.button("Continue to booking preview →", key=f"uc_checkout_compare_{OFFERS.index(o)}", on_click=open_demo_checkout, args=(OFFERS.index(o),), use_container_width=True)
     st.caption("Compare like-for-like scope. Add-ons and check-up charges are not total service prices.")
+
+
+
+def open_demo_checkout(index):
+    import streamlit as st
+    if isinstance(index, int) and 0 <= index < len(OFFERS):
+        st.session_state["uc_demo_checkout"] = {"offer": index, "step": 1}
+
+
+def close_demo_checkout():
+    import streamlit as st
+    st.session_state.pop("uc_demo_checkout", None)
+
+
+def demo_checkout_step(step):
+    import streamlit as st
+    checkout = st.session_state.get("uc_demo_checkout")
+    if checkout and step in (1, 2, 3):
+        checkout["step"] = step
+
+
+def render_demo_checkout(st):
+    """Local preview only: no booking, live slots, personal data or payment."""
+    checkout = st.session_state.get("uc_demo_checkout")
+    if not checkout:
+        return False
+    index = checkout.get("offer")
+    if not isinstance(index, int) or not 0 <= index < len(OFFERS):
+        close_demo_checkout()
+        return False
+    offer = OFFERS[index]
+    step = checkout.get("step", 1)
+    st.warning("Demo checkout · No real booking, slot reservation or payment. Do not enter personal or payment details.")
+    st.caption(f"Step {step} of 3 · Review service → Preferred schedule → Payment preview")
+    st.progress(step / 3)
+    st.button("← Back to service results", key="uc_checkout_exit", on_click=close_demo_checkout)
+    with st.container(border=True):
+        st.markdown("### " + ("Review your service" if step == 1 else "Choose a preferred schedule" if step == 2 else "Payment preview"))
+        st.write(offer.name)
+        a, b = st.columns(2)
+        a.metric(offer.basis, f"₹{offer.charge:,}")
+        b.write("**Service duration**")
+        b.write(duration(offer.minutes))
+        st.write("**Scope:** " + offer.scope)
+        st.info(offer.check)
+        if offer.extra:
+            st.caption("Package type: " + offer.extra + ". Confirm any required base service or extra work on the official listing.")
+        if step == 1:
+            st.caption("Listed catalogue amount only, not a confirmed final quote.")
+            st.button("Continue →", key="uc_checkout_review_next", on_click=demo_checkout_step, args=(2,), type="primary", use_container_width=True)
+        elif step == 2:
+            from datetime import date, timedelta
+            st.caption("Choose an illustrative preference only. These are not available or reserved appointments.")
+            preferred_day = st.date_input("Preferred date (demo)", value=checkout.get("date", date.today()), min_value=date.today(), max_value=date.today()+timedelta(days=30), key="uc_checkout_day")
+            periods = ["Morning", "Afternoon", "Evening", "Flexible"]
+            preferred_period = st.radio("Preferred time (demo)", periods, index=periods.index(checkout.get("period", "Flexible")), key="uc_checkout_period", horizontal=True)
+            if st.button("Continue to payment preview →", key="uc_checkout_schedule_next", type="primary", use_container_width=True):
+                checkout["date"] = preferred_day
+                checkout["period"] = preferred_period
+                checkout["step"] = 3
+                st.rerun()
+            st.button("← Review service", key="uc_checkout_schedule_back", on_click=demo_checkout_step, args=(1,), use_container_width=True)
+        else:
+            st.write("**Preferred schedule (not reserved):**")
+            st.write(f"{checkout.get('date', 'Not selected')} · {checkout.get('period', 'Flexible')}")
+            st.markdown("**Payment summary — simulation only**")
+            st.write(f"Catalogue listed charge: ₹{offer.charge:,}")
+            st.write("Final price, applicable fees, taxes, parts and availability: confirm on the official website.")
+            st.warning("Payment is not enabled in this independent prototype. No money will be collected and no service will be booked.")
+            st.link_button("Continue on official Urban Company ↗", SOURCES[offer.source], type="primary", use_container_width=True)
+            st.caption("You will leave the demo. Select the service, confirm the actual slot and total, and complete payment yourself on Urban Company if you choose. The prototype does not transfer your choices or account details.")
+            st.button("← Change preferred schedule", key="uc_checkout_payment_back", on_click=demo_checkout_step, args=(2,), use_container_width=True)
+            st.button("Finish demo · return to results", key="uc_checkout_finish", on_click=close_demo_checkout, use_container_width=True)
+    return True
 
 
 def show_offer(st, offer, context="result"):
@@ -349,6 +424,7 @@ def show_offer(st, offer, context="result"):
         a, b = st.columns([3, 2])
         a.markdown(f'<a class="uc-official-link" href="{escape(SOURCES[offer.source], quote=True)}" target="_blank" rel="noopener noreferrer">View official service ↗</a>', unsafe_allow_html=True)
         b.button("✓ Saved" if saved else "+ Compare", key=f"uc_save_{context}_{index}", on_click=toggle_saved, args=(index,), disabled=not saved and len(saved_ids(st)) >= 3, use_container_width=True)
+        st.button("Continue to booking preview →", key=f"uc_checkout_{context}_{index}", on_click=open_demo_checkout, args=(index,), type="primary", use_container_width=True)
 
 
 UC_STYLE = """
@@ -810,9 +886,11 @@ def render():
     st.markdown(UC_STYLE, unsafe_allow_html=True)
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
     st.markdown(f'<div class="uc-top-chips"><span class="uc-chip">Delhi NCR</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
+    if render_demo_checkout(st):
+        return
     render_home_hero(st)
     render_featured(st)
-    st.caption("MVP v2.9.1 · No bookings or account actions · No obligation to buy")
+    st.caption("MVP v2.9.2 · Simulated checkout only · No real booking or payment")
     render_previous_bookings(st)
     from html import escape
     category = st.session_state.get("uc_selected_category")
@@ -980,7 +1058,7 @@ def render():
     with st.expander("About this service guide"):
         st.write("This independent NextLeap prototype uses a curated Urban Company Delhi NCR catalogue and Groq AI for intent routing. It never books services, changes accounts or invents prices. Charges and scope come from the saved catalogue; availability is not live.")
         st.write("If the assistant cannot find an exact match, it may ask a clarifying question, show an official source, or offer clearly labelled optional alternatives. You can always decline.")
-    st.markdown('<div class="uc-footer">Independent educational prototype inspired by Urban Company. Prices, inclusions and appointment availability are subject to confirmation. No payment, booking or customer account access is provided.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="uc-footer">Independent educational prototype inspired by Urban Company. Prices, inclusions and appointment availability are subject to confirmation. Demo checkout only. No actual payment, booking or customer account access is provided.</div>', unsafe_allow_html=True)
     left, right = st.columns(2)
     left.link_button("← Back to Discovery Studio", "https://urban-company-discovery-studio.streamlit.app/", use_container_width=True)
     right.link_button("Official Urban Company website ↗", HOME, use_container_width=True)
