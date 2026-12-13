@@ -126,3 +126,18 @@ A separate Cloud Browser opened the public V8.5 Overview and showed 1,500 of 1,5
 Mobile checks used a 390 × 844 viewport for all ten pages and a 360 × 800 viewport for the AC view. Physical devices, every chart point, repeated toolbar controls and every filter combination remain unverified.
 
 [Discovery Engine](https://urban-company-discovery-studio.streamlit.app/) · [Source repository](https://github.com/VikasShrivastav057/urban-company-discovery-studio)
+
+## Latest independent cloud-browser QA (December 2026)
+
+The previously reported Groq failure is superseded for the batch classification path by a successful fresh run; other Groq workflows have not been retested. On the public V8.5 engine, selected `openai/gpt-oss-20b` via Groq, batch size 1, and clicked Analyse next batch once. Analysed 0 → 1, pending 1,500 → 1,499, failed 0 → 0. Review ID `de915313-70c2-4048-aaca-68959013a2f9`, text "bad service", category Other, pain Service quality, evidence "bad service". This verifies functionality for one review, not accuracy or fresh classification of all 1,500. [Live run](https://agent.tinyfish.ai/runs/d2ceee0d-86e8-4b9f-861b-3b61a43a092e). [Dashboard run](https://agent.tinyfish.ai/runs/57d0ade3-0605-4393-92b8-327c3aae9f4e) confirmed public access, saved analysis and navigation; the export was clicked without error, but its downloaded file was not inspected in that run.
+
+| MVP browser check | Observed result | Evidence |
+|---|---|---|
+| Public access and shoulder massage lookup | Passed; three matching packages, catalogue prices, duration and source links | [Run](https://agent.tinyfish.ai/runs/2da98750-16c4-4fd3-9b63-451e703e929a) |
+| No need and injury prompts | Passed; no paid service suggested in both cases; carousel navigation worked | [Run](https://agent.tinyfish.ai/runs/3587b515-5ddb-4bf0-8402-039d5f8846ad) |
+| Previous bookings | Passed core flow; fictional service added, 0→1, view, customize prefill, remove, 1→0 | [Run](https://agent.tinyfish.ai/runs/873e4a27-ddf4-412b-bbed-93382eb0ab68) |
+| Two-package comparison | Passed; scope, price, duration, add-on warning, source link, remove | [Run](https://agent.tinyfish.ai/runs/bf0ad93a-dd12-4855-8a18-fcb5c214b29f) |
+
+The current official prices and destination links were not independently verified; not all categories, reset, three-package limit or MVP mobile interactions were tested. No real booking or account action was attempted. These automated technical checks do not count as human usability sessions.
+
+[Primary research follow-up](PRIMARY_RESEARCH_SUMMARY.md): seven anonymous records, five meet six-month recency, 15 lifetime completed bookings among those five, four reported repeat use, one incomplete 90-day window. No eligible confirmed non-repeater. Outstanding: one qualifying recent non-repeater interview; confirm target-segment fit and full interview responses for all counted participants; three actual real-task user tests and resulting iteration. Do not manufacture customer evidence.
