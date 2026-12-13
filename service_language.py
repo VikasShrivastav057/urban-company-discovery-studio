@@ -97,12 +97,12 @@ def normalize(raw):
     s=re.sub(r"\b(?:ac|a/c)(?=svc\b|srvc\b|rpr\b)","ac ",s)
     s=RX.sub(lambda m:LOOKUP[m[0]],s)
     s=re.sub(r"\b([a-z]{3,16})(cleaning|repair|massage|installation|service)\b",lambda m: m[1]+" "+m[2] if m[1] in VOCAB else m[0],s)
-    s=re.sub(r"\b[a-z]{5,22}\b",lambda m:spelling(m[0]),s)
+    # Protect already recognized multiword terms and known intent words from fuzzy mutation.
+    s=re.sub(r"\b[a-z]{5,22}\b",lambda m:m[0] if m[0] in {"living","draining","vehicle","something","broken","routine","service","cleaning"} else spelling(m[0]),s)
     s=RX.sub(lambda m:LOOKUP[m[0]],s)
     s=s.replace(" की cleaning"," cleaning")
     s=re.sub(r"\b(?:mujhe|chahiye|karwana hai|karwani hai|karna hai|karni hai)\b", " ", s)
     s=re.sub(r"\b(?:se|ki|ka) (?=not draining\b|cleaning\b)", "", s)
-    s=re.sub(r"\bhome cleaning\b", "full apartment cleaning", s) if re.fullmatch(r"\s*home cleaning\s*", s) else s
     s=re.sub(r"\b(?:bathroom|kitchen|home) ki cleaning\b",lambda m:m[0].replace(" ki "," "),s)
     if "bhk apartment" in s and "cleaning" in s and not re.search(r"\b(?:kitchen|bathroom|sofa|carpet|bedroom)\b",s):
         s=s.replace("bhk apartment","bhk full apartment")
