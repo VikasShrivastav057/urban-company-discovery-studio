@@ -368,31 +368,61 @@ UC_STYLE = """
 @media(max-width:640px){[data-testid="stMainBlockContainer"]{padding-left:1rem;padding-right:1rem;padding-top:1rem;}.uc-hero{padding:22px 19px;border-radius:16px;}.uc-brand{font-size:18px;}.uc-hero h1{font-size:33px;}.uc-metric strong{font-size:17px;}.uc-hero p{font-size:14px;}}
 .uc-steps{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;background:white;border:1px solid #e6e5eb;padding:15px 18px;border-radius:14px;font-size:13px;color:#403b4b;margin:8px 0 18px;}.uc-steps b{color:#663ab6;background:#f0eafd;border-radius:7px;padding:5px 8px;margin-right:5px;}.uc-result-banner{border-left:4px solid #663ab6;border-radius:0 12px 12px 0;background:#f0ebfc;padding:16px 20px;margin-top:14px;}.uc-result-banner h3{color:#201936;font-size:21px;overflow-wrap:anywhere;margin:5px 0;}.uc-result-banner p{font-size:13px;color:#54496c;margin:0;}.uc-status{font-weight:750;font-size:11px;letter-spacing:1.4px;color:#6038ac;}.uc-compare{background:white;border:1px solid #e3deeb;padding:17px;border-radius:14px;font-size:14px;overflow-wrap:anywhere;}.uc-compare h4{font-size:18px;line-height:1.3;color:#17171c;}.uc-compare p{color:#504b5b;line-height:1.5;}.uc-compare-price{font-weight:800;font-size:26px;color:#17171c;}.uc-compare small{color:#625a70;}.uc-compare hr{border:0;border-top:1px solid #e6e2eb;}.uc-compare b{color:#292136;}.uc-metric{overflow-wrap:anywhere;}.uc-offer-title{overflow-wrap:anywhere;}
 .uc-history-tag{font-size:11px;font-weight:750;color:#5a368f;letter-spacing:1px;margin-bottom:7px;}.uc-history-date{font-size:14px;color:#625a70;margin-bottom:8px;}.uc-official-link{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid #ddd7e8;border-radius:10px;padding:9px 10px;text-decoration:none!important;color:#513195!important;font-size:14px;font-weight:650;text-align:center;background:white;}.uc-official-link:hover{border-color:#663ab6;background:#f7f2ff;}
+.uc-category-selected{background:#f4effd;border:1px solid #e4d9f8;border-radius:14px;padding:16px 20px;margin:8px 0;}.uc-category-selected h3{font-size:22px;margin:5px 0;color:#201936;}.uc-category-selected p{font-size:14px;color:#54496c;line-height:1.55;margin:0;}
 </style>
 """
 
 
 CATEGORY_CARDS = (
-    ("Salon & spa", "Salon.jpg", "I need a relaxation massage"),
-    ("AC & repair", "AC.jpg", "My AC is not cooling"),
-    ("Home cleaning", "Cleaning.jpg", "I need bathroom cleaning"),
-    ("Appliances", "Appliance_repair.jpg", "My washing machine is not working"),
-    ("Plumbing & electrical", "Plumbing_electrical.jpg", "My tap is leaking"),
-    ("Pest control", "Pest_control.jpg", "I need cockroach treatment"),
+    ("Salon & spa", "Salon.jpg", "e.g. I want a facial for dry skin, a haircut or a 40-minute back massage."),
+    ("AC & repair", "AC.jpg", "e.g. My split AC is not cooling; I have one unit."),
+    ("Home cleaning", "Cleaning.jpg", "e.g. Deep clean two bathrooms or a three-seat fabric sofa."),
+    ("Appliances", "Appliance_repair.jpg", "e.g. My front-load washing machine is not draining."),
+    ("Plumbing & electrical", "Plumbing_electrical.jpg", "e.g. My kitchen tap is leaking, or I need a ceiling fan fitted."),
+    ("Pest control", "Pest_control.jpg", "e.g. Cockroaches in my kitchen; I can clear the utensils."),
 )
+
+
+CATEGORY_TOPICS = {
+    "Salon & spa": ("Shoulder massage", "Relaxation massage", "Haircut", "Beard styling", "Back massage", "Deep tissue massage", "Facial", "Face cleanup", "Pedicure", "Manicure", "Manicure and pedicure", "Arm waxing", "Leg waxing", "Back waxing", "Sports massage", "Foot massage", "Head massage"),
+    "AC & repair": ("AC maintenance", "AC diagnosis", "AC installation", "AC uninstallation"),
+    "Home cleaning": ("Deep bathroom cleaning", "Move-in bathroom cleaning", "Kitchen surfaces", "Kitchen chimney", "Chimney and stove", "Whole kitchen", "Full apartment", "Sofa cleaning", "Carpet cleaning", "Mattress cleaning", "Bed cleaning", "Bedroom cleaning"),
+    "Appliances": ("Washing machine check-up", "Washing machine cleaning", "Refrigerator check-up", "RO repair", "RO filter check", "RO installation", "RO uninstallation", "Geyser installation", "Geyser uninstallation", "Microwave repair", "TV repair", "TV installation"),
+    "Plumbing & electrical": ("Basin blockage", "Basin leak", "Switch or socket", "Tap repair", "Tap installation", "Plumbing consultation", "Fan repair", "Fan installation", "Fan regulator replacement", "Light installation", "Light repair"),
+    "Pest control": ("Cockroach treatment", "Ant treatment", "Termite treatment"),
+}
+
+CATEGORY_QUESTIONS = {
+    "Salon & spa": "Which service do you need? For example, a facial, haircut, specific waxing area or general relaxation massage. Mention any relevant preference.",
+    "AC & repair": "Is this routine servicing, a cooling fault, installation or removal? Mention the type and number of AC units.",
+    "Home cleaning": "Which room or item needs cleaning? Mention the quantity, material and whether you need deep cleaning.",
+    "Appliances": "Which appliance is involved, and is it a fault, maintenance, installation or removal? Mention the type or model if known.",
+    "Plumbing & electrical": "Which fixture needs help? Describe the problem or installation and the number of fittings.",
+    "Pest control": "Which pest is present, where is it located, and how large is the affected area?",
+}
+
+CATEGORY_SOURCES = {"Salon & spa": "overview", "AC & repair": "ac", "Home cleaning": "home", "Appliances": "overview", "Plumbing & electrical": "overview", "Pest control": "pest"}
+
+
+def allowed_topics(category=None):
+    return tuple(t for t in TOPICS if not category or t in CATEGORY_TOPICS.get(category, TOPICS))
+
+
+def set_category(category=None):
+    import streamlit as st
+    st.session_state["uc_selected_category"] = category
+    for key in ("service_job", "service_route", "service_input", "uc_result_category"):
+        st.session_state.pop(key, None)
 
 
 def set_example(text):
     import streamlit as st
+    set_category(None)
     st.session_state["service_input"] = text
-    st.session_state.pop("service_job", None)
-    st.session_state.pop("service_route", None)
 
 
 def start_over():
-    import streamlit as st
-    for key in ("service_job", "service_route", "service_input"):
-        st.session_state.pop(key, None)
+    set_category(None)
 
 
 def prior_bookings(st):
@@ -474,7 +504,7 @@ def render_previous_bookings(st):
         st.caption("History is temporary, stored in your current session only, and is not sent to Groq. No reminders, automatic bookings or account access.")
 
 
-def ai_topics(job):
+def ai_topics(job, category=None):
     """Grounded intent routing. AI never writes prices or service descriptions."""
     import json
     import os
@@ -485,7 +515,11 @@ def ai_topics(job):
     if MEDICAL_REQUEST.search(job) or account_action(job) or declines_request(job):
         return [], "Safety rule", ""
     job = positive_request(job)
-    fallback = detect_topics(job)
+    permitted = allowed_topics(category)
+    detected = detect_topics(job)
+    fallback = [topic for topic in detected if topic in permitted]
+    if detected and not fallback:
+        return [], "Clarification needed", "Your request appears to belong to a different category. Choose All services or select the matching category, then try again."
     if unsupported_massage_area(job):
         # A verified targeted package is absent; do not pass this through as a direct match.
         return [], "Catalogue scope check: no exact targeted massage listing", ""
@@ -518,8 +552,10 @@ def ai_topics(job):
             "For shoulder or neck massage use Shoulder massage; distinguish add-ons, longer sessions and bundles. "
             "For an explicit back massage without a medical symptom, use Back massage; exact upper/lower-back focus is not guaranteed. "
             "For explicitly requested sports recovery use Sports massage; for head or foot use their matching topics and disclose add-on status. For specific undocumented body areas abstain. For general relaxation use Relaxation massage. Never claim wellness massage treats pain. "
-            "Use the following catalogue descriptions to understand scope. Allowed topics: " + json.dumps(TOPICS, ensure_ascii=False)
-            + "\nCatalogue: " + json.dumps([{"topic": o.topic, "name": o.name, "scope": o.scope, "extra": o.extra} for o in OFFERS], ensure_ascii=False)
+            "Selected category (context only, not a service request): " + (category or "All services") + ". "
+            "Interpret short descriptions in that context. Ask for clarification if the request is vague; do not assume a service based on the category alone. "
+            "Use the following catalogue descriptions to understand scope. Allowed topics: " + json.dumps(permitted, ensure_ascii=False)
+            + "\nCatalogue: " + json.dumps([{"topic": o.topic, "name": o.name, "scope": o.scope, "extra": o.extra} for o in OFFERS if o.topic in permitted], ensure_ascii=False)
         )
         model = os.getenv("GROQ_MVP_MODEL", "openai/gpt-oss-120b")
         if model in {"llama-3.3-70b-versatile", "llama-3.1-8b-instant"}:
@@ -542,10 +578,10 @@ def ai_topics(job):
                 return fallback, "AI found no exact match; related catalogue options only", ""
             return [], "AI: no suitable verified option", ""
         if action == "clarify":
-            return [], "AI: clarification needed", "Please describe the exact item and task, and whether it is routine maintenance or a fault."
+            return [], "AI: clarification needed", CATEGORY_QUESTIONS.get(category, "Please describe the exact item and task, and whether it is routine maintenance or a fault.")
         if action != "lookup" or not isinstance(raw, list) or not isinstance(quote, str) or not quote.strip() or quote.casefold() not in clean.casefold():
             raise ValueError("Invalid grounded routing response")
-        valid = list(dict.fromkeys(t for t in raw if isinstance(t, str) and t in TOPICS))
+        valid = list(dict.fromkeys(t for t in raw if isinstance(t, str) and t in permitted))
         # Never expand a clear literal catalogue match into unrelated topics.
         if fallback:
             valid = [t for t in valid if t in fallback]
@@ -567,20 +603,14 @@ def render():
     st.markdown(UC_STYLE, unsafe_allow_html=True)
     st.markdown('<div class="uc-header"><div class="uc-wordmark">uc</div><div><div class="uc-brand">urban company</div><div class="uc-subbrand">Independent NextLeap concept · not an official UC application</div></div></div>', unsafe_allow_html=True)
     st.markdown(f'<div class="uc-hero"><div class="uc-kicker">Help Me Choose · AI service guide</div><h1>Home services, made simple.</h1><p>Need a new service or returning to a previous one? Compare what is included, check charges and duration, and decide what fits your needs.</p><span class="uc-chip">Delhi NCR catalogue</span><span class="uc-chip">{len(OFFERS)} service options</span><span class="uc-chip">{len(TOPICS)} job types</span></div>', unsafe_allow_html=True)
-    st.caption("MVP v2.0 · No bookings or account actions · No obligation to buy")
+    st.caption("MVP v2.1 · No bookings or account actions · No obligation to buy")
     render_previous_bookings(st)
-    with st.form("service_request", border=True):
-        st.markdown("### What can we help you with?")
-        query = st.text_area(
-            "Describe your requirement", max_chars=500, key="service_input",
-            placeholder="e.g. I need a back massage, my AC is not cooling, or clean two bathrooms.",
-            help="If AI routing is available, your description is sent to Groq. Leave out names, addresses and phone numbers.",
-        )
-        submitted = st.form_submit_button("Find my service →", type="primary", use_container_width=True)
-    st.caption("Catalogue snapshot, not live quotes. Verify details on the official listing.")
-    st.markdown('<div class="uc-steps"><span><b>01</b> Describe your need</span><span><b>02</b> Compare suitable options</span><span><b>03</b> Choose on Urban Company</span></div>', unsafe_allow_html=True)
-    with st.expander("Explore service categories", expanded=not bool(st.session_state.get("service_job")) and not submitted):
-        st.caption("Choose an example to fill the search box, then select Find my service.")
+    from html import escape
+    category = st.session_state.get("uc_selected_category")
+    if category not in CATEGORY_TOPICS:
+        category = None
+    with st.expander("Explore service categories", expanded=not bool(st.session_state.get("service_job"))):
+        st.caption("Choose a category, then tell the AI what you actually need. You can also search across all services.")
         assets = Path(__file__).resolve().parent / "assets"
         for start in range(0, len(CATEGORY_CARDS), 3):
             cols = st.columns(3)
@@ -589,10 +619,24 @@ def render():
                     image_path = assets / filename
                     if image_path.is_file():
                         st.image(str(image_path), use_container_width=True)
-                    st.button(label, key=f"category_{filename}", on_click=set_example, args=(example,), use_container_width=True)
+                    st.button(("✓ " if category == label else "") + label, key=f"category_{filename}", on_click=set_category, args=(label,), use_container_width=True, type="primary" if category == label else "secondary")
+    if category:
+        st.markdown(f'<div class="uc-category-selected"><span class="uc-status">SELECTED CATEGORY</span><h3>{escape(category)}</h3><p>{escape(CATEGORY_QUESTIONS[category])}</p></div>', unsafe_allow_html=True)
+        st.button("← All services / change category", key="clear_category_v21", on_click=set_category, args=(None,))
+    placeholder = next((hint for label, _, hint in CATEGORY_CARDS if label == category), "e.g. I need a back massage, my AC is not cooling, or clean two bathrooms.")
+    with st.form("service_request", border=True):
+        st.markdown("### " + ("Tell us what you need in " + category if category else "What can we help you with?"))
+        query = st.text_area(
+            "Describe your requirement", max_chars=500, key="service_input",
+            placeholder=placeholder,
+            help="Your requirement is sent to Groq when AI routing is available. Do not enter names, addresses, phone numbers or other personal details.",
+        )
+        submitted = st.form_submit_button("Get AI recommendations →", type="primary", use_container_width=True)
+    st.caption("Catalogue snapshot, not live quotes. Verify details on the official listing.")
+    st.markdown('<div class="uc-steps"><span><b>01</b> Describe your need</span><span><b>02</b> Compare suitable options</span><span><b>03</b> Choose on Urban Company</span></div>', unsafe_allow_html=True)
     if st.session_state.get("service_job"):
         st.button("Clear search / start again", on_click=start_over)
-    elif not submitted:
+    elif not submitted and not category:
         st.markdown("**Try a common request**")
         quick = st.columns(3)
         for col, example in zip(quick, ("Shoulder massage", "Clean two bathrooms", "My AC is not cooling")):
@@ -603,7 +647,8 @@ def render():
         st.session_state["service_revision"] = st.session_state.get("service_revision", 0) + 1
         if len(query.strip()) >= 3:
             with st.spinner("Checking the service request…"):
-                st.session_state["service_route"] = ai_topics(query.strip())
+                st.session_state["service_route"] = ai_topics(query.strip(), category)
+                st.session_state["uc_result_category"] = category
         else:
             st.session_state["service_route"] = ([], "", "")
 
@@ -621,11 +666,11 @@ def render():
         else:
             topics, route, clarification = st.session_state.get("service_route", (detect_topics(job), "Catalogue matching", ""))
             from html import escape
-            st.markdown(f'<div class="uc-result-banner"><span class="uc-status">SERVICE MATCH</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="uc-result-banner"><span class="uc-status">{escape(st.session_state.get("uc_result_category") or "ALL SERVICES")} · SERVICE GUIDE</span><h3>{escape(job)}</h3><p>{escape(route)}</p></div>', unsafe_allow_html=True)
             if clarification:
                 st.info(clarification)
             elif not topics:
-                if unsupported_massage_area(job):
+                if (not category or category == "Salon & spa") and unsupported_massage_area(job):
                     st.info("You are looking for a massage focused on a specific body area. Our public catalogue does not document a standalone package for that area. Would you like to explore a broader wellness massage instead? Confirm the exact area with the provider before choosing.")
                     choice = st.radio("How would you like to proceed?", ["Keep my specific requirement (no recommendation)", "Compare optional full-body wellness sessions"], key=f"area_choice_{st.session_state.get('service_revision', 0)}")
                     if choice == "Compare optional full-body wellness sessions":
@@ -633,7 +678,7 @@ def render():
                         for alternative in ("Relaxation massage", "Sports massage", "Deep tissue massage"):
                             for offer in offers_for(alternative, job):
                                 show_offer(st, offer, "area_alternative")
-                elif is_back_massage(job):
+                elif (not category or category == "Salon & spa") and is_back_massage(job):
                     st.info("A back-focused wellness listing exists, but an exact match to your stated requirements could not be confirmed. Explore optional related listings only if appropriate; do not assume they cover the requested area.")
                     with st.expander("Compare optional related wellness services"):
                         choice = st.radio("Which alternative would you like to explore?", ["General relaxation", "Head, neck and shoulder add-ons"], key=f"back_alternative_{st.session_state.get('service_revision', 0)}")
@@ -645,7 +690,7 @@ def render():
                             show_offer(st, offer, "back_alternative")
                 else:
                     st.info("No verified package matched that request. Try adding the job or the item you need help with.")
-                st.link_button("Browse relevant Urban Company listings", source_hint(job))
+                st.link_button("Browse relevant Urban Company listings", SOURCES[CATEGORY_SOURCES[category]] if category else source_hint(job))
             else:
                 revision = st.session_state["service_revision"]
                 topic = topics[0]
