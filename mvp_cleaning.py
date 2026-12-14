@@ -316,13 +316,13 @@ def duration(minutes):
     ) if part)
 
 
-def saved_ids(st):
-    return st.session_state.setdefault("uc_saved_offers", [])
+def saved_ids(st, city="Delhi NCR"):
+    return st.session_state.setdefault(city_state_key("uc_saved_offers", city), [])
 
 
-def toggle_saved(index):
+def toggle_saved(index, city="Delhi NCR"):
     import streamlit as st
-    selected = saved_ids(st)
+    selected = saved_ids(st, city)
     if index in selected:
         selected.remove(index)
     elif len(selected) < 3:
@@ -347,12 +347,11 @@ def compare_offers(st, offers):
 
 
 
-def open_demo_checkout(index):
+def open_demo_checkout(index, city="Delhi NCR"):
     import streamlit as st
-    if isinstance(index, int) and 0 <= index < len(OFFERS):
-        st.session_state.pop("uc_checkout_day", None)
-        st.session_state.pop("uc_checkout_period", None)
-        st.session_state["uc_demo_checkout"] = {"offer": index, "step": 1}
+
+    close_demo_checkout()
+    st.session_state["uc_demo_checkout"] = {"offer": index, "city": city, "step": 1}
 
 
 def close_demo_checkout():
@@ -381,16 +380,21 @@ def demo_checkout_step(step):
         checkout["step"] = step
 
 
-def render_demo_checkout(st):
+def render_demo_checkout(st, city="Delhi NCR"):
     """Local preview only: no booking, live slots, personal data or payment."""
+    from india_directory import CITIES, inventory
+
     checkout = st.session_state.get("uc_demo_checkout")
     if not checkout:
         return False
-    index = checkout.get("offer")
-    if not isinstance(index, int) or not 0 <= index < len(OFFERS):
+    selection = checkout.get("offer")
+    valid = (isinstance(selection, int) and 0 <= selection < len(OFFERS)) if city == "Delhi NCR" else (
+        city in CITIES and isinstance(selection, tuple) and selection in inventory(city)
+    )
+    if checkout.get("city", "Delhi NCR") != city or not valid:
         close_demo_checkout()
         return False
-    offer = OFFERS[index]
+    details = service_details(selection, city)
     step = checkout.get("step", 1)
     st.caption("Demo only. No booking or payment will be made.")
     st.caption(f"Step {step} of 3 · Review service → Preferred schedule → Payment preview")
@@ -398,13 +402,13 @@ def render_demo_checkout(st):
     st.button("← Back to service results", key="uc_checkout_exit", on_click=close_demo_checkout)
     with st.container(border=True, key=f"uc_preview_step_{step}"):
         st.markdown("### " + ("Review your service" if step == 1 else "Choose a preferred schedule" if step == 2 else "Payment preview"))
-        st.write(offer.name)
-        st.write(f"**{offer.basis} ₹{offer.charge:,}** · {duration(offer.minutes)}")
+        st.write(f"{details['name']} · {city}")
+        st.write(f"**{details['price']}** · {details['duration']}")
         if step == 1:
-            st.write("**Scope:** " + offer.scope)
-            st.info(offer.check)
-        if offer.extra:
-            st.caption("Package type: " + offer.extra + ". Confirm any required base service or extra work on the official listing.")
+            st.write("**Scope:** " + details["scope"])
+            st.info(details["check"])
+        if details["extra"]:
+            st.caption("Package type: " + details["extra"] + ". Confirm any required base service or extra work on the official listing.")
         if step == 1:
             st.caption("Listed catalogue amount only, not a confirmed final quote.")
             st.button("Continue →", key="uc_checkout_review_next", on_click=demo_checkout_step, args=(2,), type="primary", use_container_width=True)
@@ -423,10 +427,10 @@ def render_demo_checkout(st):
             st.write("**Preferred schedule (not reserved):**")
             st.write(f"{checkout.get('date', 'Not selected')} · {checkout.get('period', 'Flexible')}")
             st.markdown("**Payment summary — simulation only**")
-            st.write(f"Catalogue listed charge: ₹{offer.charge:,}")
+            st.write("Recorded charge: " + details["price"])
             st.write("Final price, applicable fees, taxes, parts and availability: confirm on the official website.")
             st.warning("Payment is not enabled in this independent prototype. No money will be collected and no service will be booked.")
-            st.link_button("Continue on official Urban Company ↗", SOURCES[offer.source], type="primary", use_container_width=True)
+            st.link_button("Continue on official Urban Company ↗", details["url"], type="primary", use_container_width=True)
             st.caption("You will leave the demo. Select the service, confirm the actual slot and total, and complete payment yourself on Urban Company if you choose. The prototype does not transfer your choices or account details.")
             st.button("← Change preferred schedule", key="uc_checkout_payment_back", on_click=demo_checkout_step, args=(2,), use_container_width=True)
             st.button("Finish demo · return to results", key="uc_checkout_finish", on_click=close_demo_checkout, use_container_width=True)
@@ -620,6 +624,145 @@ CATEGORY_QUESTIONS = {
 CATEGORY_SOURCES = {"Salon & spa": "overview", "AC & repair": "ac", "Home cleaning": "home", "Appliances": "overview", "Plumbing & electrical": "overview", "Pest control": "pest", "Carpentry & painting": "overview"}
 
 
+def city_website(city):
+    from india_directory import CITIES, ROOT
+
+    return ROOT + CITIES[city][0] if city in CITIES else ROOT
+
+
+def city_state_key(key, city):
+    return key if city == "Delhi NCR" else f"{key}_{city}"
+
+
+def local_category(row):
+    category, name = row[:2]
+    text = f"{category} {name}"
+    if has(text, r"\bpest\b|cockroach|termite|bed bug"):
+        return "Pest control"
+    if has(name, r"\bac\b|air condition|gas refill"):
+        return "AC & repair"
+    if has(name, r"washing machine|refrigerator|purifier|geyser|microwave|\btv\b|chimney|appliance"):
+        return "Appliances"
+    if has(text, r"salon|wellness|waxing|facial|cleanup|pedicure|detan|haircut|massage|threading|beard|nail"):
+        return "Salon & spa"
+    if has(text, r"carpenter|painting|interior|waterproof|door repair|shelf installation"):
+        return "Carpentry & painting" if not has(name, r"electrician|plumber") else "Plumbing & electrical"
+    if has(text, r"plumb|electric|home repairs"):
+        return "Plumbing & electrical"
+    if has(text, r"cleaning|dusting"):
+        return "Home cleaning"
+    return None
+
+
+def local_service_matches(city, request, category=None):
+    from india_directory import CITIES, matches, words
+
+    query = positive_request(normalize(request))
+    if city not in CITIES or not query.strip() or not words(query) or unsupported_massage_area(query):
+        return []
+    if has(query, r"\b(?:car|motorbike|motorcycle|scooter|vehicle)\b"):
+        return []
+    topics = detect_topics(query)
+    candidates = matches(city, query)
+    if "AC diagnosis" in topics:
+        candidates = [
+            row for row in matches(city, "AC repair")
+            if has(row[1], r"\bac\b") and has(row[1], r"repair|check.up|diagnos")
+            and not has(row[1], r"install|uninstall|maintenance|cleaning|foam")
+        ]
+    elif "Washing machine check-up" in topics:
+        candidates = [row for row in candidates if has(row[1], r"washing machine") and has(row[1], r"repair|check.up|diagnos")]
+    elif has(query, r"\b(?:two|2)\s+(?:bathrooms?|washrooms?)\b"):
+        candidates.sort(key=lambda row: not has(row[1], r"\b(?:two|2)\s+bathrooms?\b"))
+    if category:
+        candidates = [row for row in candidates if local_category(row) == category]
+    return candidates
+
+
+def sort_local_rows(rows, order):
+    if order == SORT_OPTIONS[0]:
+        return rows
+
+    def price_or_time(row):
+        value = row[2] if order == SORT_OPTIONS[1] else row[3]
+        if order == SORT_OPTIONS[1]:
+            digits = re.search(r"₹\s*([\d,]+)", value)
+            result = int(digits[1].replace(",", "")) if digits else None
+        else:
+            hours = re.search(r"(\d+)\s*h(?:r|our)?", value, re.I)
+            mins = re.search(r"(\d+)\s*m(?:in)?", value, re.I)
+            result = 60 * (int(hours[1]) if hours else 0) + (int(mins[1]) if mins else 0) if hours or mins else None
+        return result is None, result or 0
+
+    return sorted(rows, key=price_or_time)
+
+
+def service_details(selection, city):
+    if isinstance(selection, int):
+        offer = OFFERS[selection]
+        return {
+            "name": offer.name, "category": offer.catalogue or offer.topic,
+            "price": f"{offer.basis}: ₹{offer.charge:,}", "duration": duration(offer.minutes),
+            "scope": offer.scope, "check": offer.check, "extra": offer.extra,
+            "url": SOURCES[offer.source], "image": category_image(offer),
+        }
+
+    from india_directory import ROOT
+
+    category, name, price, time, slug = selection
+    return {
+        "name": name, "category": category, "price": price or "Price not recorded",
+        "duration": time or "Duration not recorded", "scope": "Check inclusions on the official listing.",
+        "check": f"Confirm the package, address, current charges and availability with Urban Company in {city}.",
+        "extra": "", "url": ROOT + slug,
+        "image": next((file for label, file, _ in CATEGORY_CARDS if label == local_category(selection)), None),
+    }
+
+
+def show_local_offer(st, city, row, key, *, compare=True):
+    from html import escape
+
+    details = service_details(row, city)
+    with st.container(border=True, key=f"matchcard_local_{key}"):
+        st.markdown(
+            f'<div class="mc-body"><div class="mc-label">{escape(city)} · {escape(details["category"])}</div>'
+            f'<h3>{escape(details["name"])}</h3><div class="mc-facts">'
+            f'<div>Listed charge<strong>{escape(details["price"])}</strong></div>'
+            f'<div>Duration<strong>{escape(details["duration"])}</strong></div></div>'
+            f'<div class="mc-note">{escape(details["check"])}</div></div>',
+            unsafe_allow_html=True,
+        )
+        st.link_button("View on Urban Company ↗", details["url"], use_container_width=True)
+        if compare:
+            saved = saved_ids(st, city)
+            st.button("✓ Saved" if row in saved else "+ Compare", key=f"uc_save_local_{key}",
+                      on_click=toggle_saved, args=(row, city), disabled=row not in saved and len(saved) >= 3,
+                      use_container_width=True)
+        st.button("Continue to booking preview", key=f"uc_checkout_local_{key}", on_click=open_demo_checkout,
+                  args=(row, city), type="primary", use_container_width=True)
+
+
+def local_featured(city):
+    from india_directory import CITIES, inventory
+
+    rows = list(inventory(city)) if city in CITIES else []
+    for name, category, filename, request in FEATURED_SERVICES:
+        local_rows = [row for row in rows if local_category(row) == category]
+        item = next((row for row in local_rows if row[1] == name), None)
+        if item is None and local_rows:
+            matches = local_service_matches(city, request, category)
+            item = next(iter(matches), None)
+        if item is None and local_rows:
+            item = next((row for row in local_rows if row[2]), local_rows[0])
+        if item is None:
+            yield (category, category, filename, request, "Check city listing", "", city_website(city),
+                   "Browse the official catalogue for availability and current details.")
+        else:
+            details = service_details(item, city)
+            yield (details["name"], category, filename, item[1], details["price"], details["duration"],
+                   details["url"], details["check"])
+
+
 def allowed_topics(category=None):
     return tuple(t for t in TOPICS if not category or t in CATEGORY_TOPICS.get(category, TOPICS))
 
@@ -641,15 +784,15 @@ def start_over():
     set_category(None)
 
 
-def prior_bookings(st):
+def prior_bookings(st, city="Delhi NCR"):
     """Session-only history explicitly entered by the visitor, never fetched from UC."""
-    return st.session_state.setdefault("uc_previous_bookings", [])
+    return st.session_state.setdefault(city_state_key("uc_previous_bookings", city), [])
 
 
-def remove_prior_booking(record_id):
+def remove_prior_booking(record_id, city="Delhi NCR"):
     import streamlit as st
-    st.session_state["uc_previous_bookings"] = [
-        r for r in prior_bookings(st) if r["id"] != record_id
+    st.session_state[city_state_key("uc_previous_bookings", city)] = [
+        r for r in prior_bookings(st, city) if r["id"] != record_id
     ]
     if st.session_state.get("uc_view_prior") == record_id:
         st.session_state.pop("uc_view_prior", None)
@@ -662,7 +805,8 @@ def view_prior_booking(record_id):
 
 def customize_prior_booking(index):
     import streamlit as st
-    set_example(OFFERS[index].topic)
+    set_example(OFFERS[index].topic if isinstance(index, int) else index[1])
+    st.session_state["uc_featured_pending"] = True
     st.session_state.pop("uc_view_prior", None)
 
 
@@ -704,13 +848,22 @@ def render_home_hero(st):
     st.markdown(f'<section class="uc-main-hero"><div class="uc-main-hero-copy"><span class="uc-ai-pill"><span aria-hidden="true">✦</span> DEMO MVP · AI SERVICE GUIDE</span><h1>Help Me Choose</h1><p>Have another home-service need? Find a suitable option or repeat a past service, without the guesswork.</p><div class="uc-hero-benefits"><span>Understand your needs</span><span>Compare prices &amp; scope</span><span>Choose with confidence</span></div><a class="uc-hero-action" href="#uc-find-service">Find my service <span aria-hidden="true">↓</span></a></div><div class="uc-main-hero-art">{image_html}<span class="uc-art-label">YOUR HOME. YOUR CHOICE.</span></div></section>', unsafe_allow_html=True)
 
 
-def render_featured(st):
+def render_featured(st, city="Delhi NCR"):
     from pathlib import Path
     from html import escape
+
     assets = Path(__file__).resolve().parent / "assets"
     with st.container(key="uc_home_cover", border=True):
-        by_name = {o.name: o for o in OFFERS}
-        slides = [item for item in FEATURED_SERVICES if item[0] in by_name]
+        if city == "Delhi NCR":
+            by_name = {o.name: o for o in OFFERS}
+            slides = [
+                (name, category, filename, request, f"{offer.basis} ₹{offer.charge:,}",
+                 duration(offer.minutes), SOURCES[offer.source], offer.check)
+                for name, category, filename, request in FEATURED_SERVICES
+                if (offer := by_name.get(name))
+            ]
+        else:
+            slides = list(local_featured(city))
         if slides:
             import time
             st.session_state.setdefault("uc_carousel_index", 0)
@@ -727,8 +880,7 @@ def render_featured(st):
 
             def featured_carousel():
                 position = st.session_state["uc_carousel_index"] % len(slides)
-                name, category, filename, request = slides[position]
-                offer = by_name[name]
+                name, category, filename, request, price, service_time, url, check = slides[position]
                 with st.container(key="uc_floating_card", border=True):
                     left, right = st.columns([2.1, 1], gap="medium", vertical_alignment="center")
                     with left:
@@ -736,12 +888,12 @@ def render_featured(st):
                         if image_path.is_file():
                             st.image(str(image_path), use_container_width=True)
                     with right:
-                        st.markdown(f'<div class="uc-feature-cat">{escape(category)}</div><div class="uc-slide-title">{escape(offer.name)}</div><div class="uc-feature-price">{escape(offer.basis)} <strong>₹{offer.charge:,}</strong></div><div class="uc-feature-duration">{escape(duration(offer.minutes))}</div>', unsafe_allow_html=True)
-                        st.caption(offer.check)
+                        st.markdown(f'<div class="uc-feature-cat">{escape(category)}</div><div class="uc-slide-title">{escape(name)}</div><div class="uc-feature-price"><strong>{escape(price)}</strong></div><div class="uc-feature-duration">{escape(service_time)}</div>', unsafe_allow_html=True)
+                        st.caption(check)
                         if st.button("Ask AI about this service", key="uc_carousel_ask", use_container_width=True, type="primary"):
                             choose_featured(category, request)
                             st.rerun()
-                        st.markdown(f'<a class="uc-official-link uc-book-link" href="{escape(SOURCES[offer.source], quote=True)}" target="_blank" rel="noopener noreferrer">View on Urban Company ↗</a>', unsafe_allow_html=True)
+                        st.markdown(f'<a class="uc-official-link uc-book-link" href="{escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">View on Urban Company ↗</a>', unsafe_allow_html=True)
                 prev, center, nxt = st.columns([1, 2, 1])
                 prev.button("← Previous", key="uc_carousel_prev", on_click=move_slide, args=(-1,), use_container_width=True)
                 dots = "".join('<span class="uc-slide-dot active"></span>' if i == position else '<span class="uc-slide-dot"></span>' for i in range(len(slides)))
@@ -751,17 +903,21 @@ def render_featured(st):
         st.caption("Curated examples, not a ranking of customer bookings. Prices are catalogue snapshots; confirm scope, charges and availability on Urban Company.")
 
 
-def toggle_history():
+def toggle_history(city="Delhi NCR"):
     import streamlit as st
-    st.session_state["uc_history_open"] = not st.session_state.get("uc_history_open", bool(prior_bookings(st)))
+    key = city_state_key("uc_history_open", city)
+    st.session_state[key] = not st.session_state.get(key, bool(prior_bookings(st, city)))
 
 
-def render_previous_bookings(st):
+def render_previous_bookings(st, city="Delhi NCR"):
     from datetime import date
     from html import escape
     from pathlib import Path
     assets = Path(__file__).resolve().parent / "assets"
-    records = prior_bookings(st)
+    from india_directory import CITIES, inventory
+
+    records = prior_bookings(st, city)
+    history_key = city_state_key("uc_history_open", city)
     with st.container(key="uc_history_cover", border=True):
         picture, details = st.columns([1.15, 2], vertical_alignment="center")
         with picture:
@@ -770,16 +926,20 @@ def render_previous_bookings(st):
                 st.image(str(history_image), use_container_width=True)
         with details:
             st.markdown(f'<div class="uc-history-tag">YOUR SERVICES</div><h2 class="uc-history-heading">Previous bookings</h2><p class="uc-history-intro">Need a service again? Revisit your previous package or customize it with AI.</p><span class="uc-chip">{len(records)} saved completed service{"s" if len(records) != 1 else ""}</span>', unsafe_allow_html=True)
-            st.button("Hide previous bookings" if st.session_state.get("uc_history_open", bool(records)) else "View previous bookings · Book again →", key="uc_toggle_history", on_click=toggle_history, use_container_width=True)
-    if st.session_state.get("uc_history_open", bool(records)):
+            st.button("Hide previous bookings" if st.session_state.get(history_key, bool(records)) else "View previous bookings · Book again →", key="uc_toggle_history", on_click=toggle_history, args=(city,), use_container_width=True)
+    if st.session_state.get(history_key, bool(records)):
+        options = list(range(len(OFFERS))) if city == "Delhi NCR" else list(inventory(city)) if city in CITIES else []
+        if not options:
+            st.info("Choose a service city with recorded listings to add or review past services.")
+            return
         with st.container(border=True):
             st.caption("Returning customer? Start from a service you previously completed or customize your next requirement. Only services you enter yourself appear here; this prototype is not connected to your Urban Company account.")
             with st.form("uc_add_previous", clear_on_submit=True):
                 index = st.selectbox(
                     "Which service did you previously complete?",
-                    list(range(len(OFFERS))), index=None,
-                    format_func=lambda i: OFFERS[i].name + (" · " + OFFERS[i].catalogue if OFFERS[i].catalogue else ""),
-                    key="uc_prior_offer",
+                    options, index=None,
+                    format_func=lambda item: OFFERS[item].name if isinstance(item, int) else item[1],
+                    key=city_state_key("uc_prior_offer", city),
                     placeholder="Choose a previously completed service",
                 )
                 completed_on = st.date_input(
@@ -805,25 +965,28 @@ def render_previous_bookings(st):
             if not records:
                 st.info("No previous services entered. Add one above, or use the new-service search below.")
             for record in reversed(records):
-                offer = OFFERS[record["offer"]]
+                details = service_details(record["offer"], city)
                 when = record["date"].strftime("%d %b %Y") if record["date"] else "Date not supplied"
                 record_id = record["id"]
                 with st.container(border=True):
                     photo_col, details_col = st.columns([1, 2])
                     with photo_col:
-                        filename = category_image(offer)
+                        filename = details["image"]
                         if filename and (assets / filename).is_file():
                             st.image(str(assets / filename), use_container_width=True, caption="Service category illustration")
                     with details_col:
-                        st.markdown(f'<div class="uc-history-tag">SELF-REPORTED COMPLETED SERVICE</div><h3 class="uc-offer-title">{escape(offer.name)}</h3><div class="uc-history-date">{escape(when)}</div><div class="uc-feature-price">{escape(offer.basis)} <strong>₹{offer.charge:,}</strong></div><div class="uc-feature-duration">{escape(duration(offer.minutes))}</div>', unsafe_allow_html=True)
+                        st.markdown(f'<div class="uc-history-tag">SELF-REPORTED COMPLETED SERVICE · {escape(city)}</div><h3 class="uc-offer-title">{escape(details["name"])}</h3><div class="uc-history-date">{escape(when)}</div><div class="uc-feature-price"><strong>{escape(details["price"])}</strong></div><div class="uc-feature-duration">{escape(details["duration"])}</div>', unsafe_allow_html=True)
                         st.caption("Catalogue snapshot, not the amount previously paid. Confirm today's total before choosing.")
                     a, b, c = st.columns([2, 2, 1])
                     a.button("View same package", key=f"uc_repeat_{record_id}", on_click=view_prior_booking, args=(record_id,), use_container_width=True)
                     b.button("Customize", key=f"uc_edit_prior_{record_id}", on_click=customize_prior_booking, args=(record["offer"],), use_container_width=True)
-                    c.button("Remove", key=f"uc_remove_prior_{record_id}", on_click=remove_prior_booking, args=(record_id,), use_container_width=True)
+                    c.button("Remove", key=f"uc_remove_prior_{record_id}", on_click=remove_prior_booking, args=(record_id, city), use_container_width=True)
                     if st.session_state.get("uc_view_prior") == record_id:
                         st.markdown("**Review the package before deciding**")
-                        show_offer(st, offer, f"prior_{record_id}")
+                        if city == "Delhi NCR":
+                            show_offer(st, OFFERS[record["offer"]], f"prior_{record_id}")
+                        else:
+                            show_local_offer(st, city, record["offer"], f"prior_{record_id}")
                         st.caption("Only choose this service if you need it again. Complete any booking yourself on the official Urban Company site.")
             st.caption("History is temporary, stored in your current session only, and is not sent to Groq. No reminders, automatic bookings or account access.")
 
@@ -893,7 +1056,7 @@ def nail_request(job):
     return "Nail extensions"
 
 
-def ai_topics(job, category=None):
+def ai_topics(job, category=None, city="Delhi NCR"):
     """Grounded intent routing. AI never writes prices or service descriptions."""
     import json
     import os
@@ -914,7 +1077,7 @@ def ai_topics(job, category=None):
     if nail:
         if category and category != "Salon & spa":
             return [], "Clarification needed", "Select Salon & spa or All services to check nail services."
-        return [], nail, "Delhi NCR availability, price and duration are unconfirmed. Set your location on Urban Company and search for Nail Studio."
+        return [], nail, f"{city} availability, price and duration are unconfirmed. Check the official local Nail Studio listing."
     permitted = allowed_topics(category)
     # Broad cleaning searches should work even without the model.
     phrase = re.sub(r"[\s,!?./-]+", " ", job.casefold()).strip()
@@ -1030,9 +1193,14 @@ def ai_topics(job, category=None):
 
 def change_city():
     import streamlit as st
+
+    request = st.session_state.get("service_input", st.session_state.get("language_raw", ""))
     start_over()
+    if request:
+        st.session_state["service_input"] = request
     close_demo_checkout()
-    st.session_state.pop("india_job", None)
+    st.session_state.pop("uc_view_prior", None)
+    st.session_state["uc_carousel_index"] = 0
 
 
 
@@ -1090,6 +1258,11 @@ def assistant_reply(message, context=None, city="Delhi NCR"):
             if not filtered:
                 return result("None of the last guided options is documented as a standalone package without add-ons or bundles. I will not suggest an unrelated paid service. You can describe a different requirement or check the official catalogue.", previous)
             return result("These are the standalone options from the last results. Verify scope and final charges on the official listing.", previous, filtered)
+        if exclude and rows and not ids:
+            return result("These local listings do not confirm package or add-on details. Check the official listing before choosing.", previous, rows=rows)
+        if rank and rows and not ids:
+            order = SORT_OPTIONS[2] if has(q, r"\b(?:fastest|quickest|shortest)\b") else SORT_OPTIONS[1]
+            return result("Sorted by recorded values where available. Confirm package details and current charges with Urban Company.", previous, rows=sort_local_rows(rows, order))
         if rank and ids:
             if has(q, r"\b(?:fastest|quickest|shortest)\b"):
                 ids = sorted(ids, key=lambda i: (OFFERS[i].extra == "Add-on", OFFERS[i].minutes is None, OFFERS[i].minutes or 0))
@@ -1133,8 +1306,12 @@ def assistant_reply(message, context=None, city="Delhi NCR"):
             return result("I found these catalogue options. Check the recorded inclusions, exclusions, add-on status and official listing before choosing.", q, ids)
         if route in {"Safety rule", "Unsupported request"} or unsupported_massage_area(q):
             return result("I cannot confirm a suitable service for that request. I will not recommend unrelated or unnecessary work.", q)
-    # Directory-only listings do not have verified package scope or guided checkout.
-    # Require specific name-token overlap rather than generic 'repair'/'service' matches.
+    if city != "Delhi NCR":
+        candidates = local_service_matches(city, q)[:4]
+        if candidates:
+            return result("These are related public listings for " + city + ". Open the official listing to confirm the exact package, final charge and availability.", q, rows=candidates)
+        return result("I do not have a verified match for that request in " + city + ". Try another description or check the official city listing.", q)
+    # Require specific name-token overlap for Delhi's additional directory listings.
     generic = set("service repair installation uninstallation cleaning clean home help need want please check up price time duration appliance machine not working broken fault leaking fix cost how much today tomorrow".split())
     specific = words(q) - generic
     candidates = []
@@ -1205,6 +1382,9 @@ def render_service_chat(st, city):
                         st.link_button("Official details: " + offer.name, SOURCES[offer.source], use_container_width=True)
                         st.button("Continue to booking preview", key=f"uc_chat_preview_{i}", on_click=open_demo_checkout, args=(i,), use_container_width=True)
                 for i, row in enumerate(answer["rows"]):
+                    if city != "Delhi NCR":
+                        show_local_offer(st, city, row, f"chat_{i}")
+                        continue
                     cat, name, price, time, slug = row
                     st.markdown(f"**{len(answer['offers']) + i + 1}. {name}**")
                     st.write((price or "Price not recorded") + " · " + (time or "Duration not recorded"))
@@ -1212,6 +1392,52 @@ def render_service_chat(st, city):
                     st.link_button("Official listing: " + name, ROOT + slug, use_container_width=True)
         st.caption("Session-only conversation. Do not enter personal details. Listed prices and times are snapshots, not live quotes or slots.")
         st.link_button("Urban Company official website ↗", ROOT)
+
+
+
+def render_local_recommendations(st, city, job, category, route, question):
+    if city == "All India":
+        st.info("Choose a city above for local recommendations, or search the India-wide directory below.")
+        return
+    rows = local_service_matches(city, job, category)
+    if not rows:
+        st.info(question or f"No verified local listing matched this request in {city}. Try a different description or check the official city page.")
+        st.link_button(f"Check {city} on Urban Company", city_website(city))
+        return
+
+    st.markdown(f"### Service matches in {city}")
+    st.caption("Related public listings. Check the official page for exact inclusions, final price and address-level availability.")
+    if question and route != "Repair availability":
+        st.info(question)
+    order = st.selectbox("Sort by", SORT_OPTIONS, key=city_state_key("service_sort", city))
+    for i, row in enumerate(sort_local_rows(rows, order)[:6]):
+        show_local_offer(st, city, row, f"result_{i}")
+
+
+def render_local_catalogue(st, city):
+    from india_directory import CITIES, inventory
+
+    if city not in CITIES:
+        st.info("Choose a city to browse its catalogue, or use the India-wide directory above.")
+        return
+    rows = list(inventory(city))
+    st.caption(f"{len(rows)} public listings in {city}. Price, duration and package details appear only where recorded.")
+    keyword = st.text_input("Search service names or categories", key=city_state_key("catalogue_filter", city),
+                            placeholder="e.g. sofa, facial, AC")
+    group = st.selectbox("Category", ["All services", *CATEGORY_TOPICS], key=city_state_key("catalogue_group", city))
+    query = keyword.strip().casefold()
+    options = [row for row in rows if (group == "All services" or local_category(row) == group)
+               and (not query or query in " ".join(row[:2]).casefold())]
+    st.caption(f"{len(options)} catalogue options")
+    if not options:
+        st.info("No catalogue items matched. Try a different search or category.")
+        st.link_button(f"Check {city} on Urban Company", city_website(city))
+        return
+    selected = st.selectbox("Select a service requirement", options, index=None,
+                            format_func=lambda row: f"{row[1]} · {row[0]}",
+                            key=city_state_key("service_browse_v19", city))
+    if selected:
+        show_local_offer(st, city, selected, "catalogue")
 
 
 def render():
@@ -1224,43 +1450,33 @@ def render():
     locations = ["Delhi NCR", "All India"] + sorted(set(CITIES) - {"Delhi NCR"}, key=str.casefold)
     aliases = {"Delhi NCR": "Delhi NCR · Faridabad, Gurugram, Noida, Ghaziabad", "Bangalore":"Bangalore · Bengaluru", "Mumbai":"Mumbai · Navi Mumbai, Thane", "Kolkata":"Kolkata · Calcutta"}
     city = st.selectbox("Service location", locations, format_func=lambda n: aliases.get(n, n), key="india_location", on_change=change_city)
-    if city == "All India":
-        render_service_chat(st, city)
-        national(st)
-        return
-    if city != "Delhi NCR":
-        render_service_chat(st, city)
-        st.markdown("## Find a service in " + city)
-        with st.form("india_query"):
-            request = st.text_input("What do you need?", placeholder="Try AC repair, cleaning or a haircut", max_chars=300)
-            search = st.form_submit_button("Search services", type="primary", use_container_width=True)
-        if search:
-            st.session_state["india_job"] = request.strip()
-        local_query = clarify(st, st.session_state.get("india_job", ""), "local_"+city)
-        if local_query is not None:
-            browse(st, city, local_query)
-        st.caption("Independent prototype · Public directory snapshot. This view links to Urban Company for local booking. The guided checkout demo is available in Delhi NCR.")
-        return
-    st.caption("Delhi NCR · Guided recommendations and booking preview. Select a location above to browse another area's listings.")
+    if city == "Delhi NCR":
+        st.caption(f"{city} · Guided recommendations and booking preview.")
+    elif city == "All India":
+        st.caption("All India · Explore the directory or select a city for local recommendations and booking previews.")
+    else:
+        st.caption(f"{city} · Guided recommendations and booking preview. Local listings, prices and durations vary.")
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.13 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.14 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
-        if render_demo_checkout(st):
+        if render_demo_checkout(st, city):
             return
     render_home_hero(st)
-    st.caption("MVP v2.9.13 · Simulated checkout only · No real booking or payment")
+    st.caption("MVP v2.9.14 · Simulated checkout only · No real booking or payment")
     from html import escape
     category = st.session_state.get("uc_selected_category")
     if category not in CATEGORY_TOPICS:
         category = None
     placeholder = next((hint for label, _, hint in CATEGORY_CARDS if label == category), "e.g. I need a back massage, my AC is not cooling, or clean two bathrooms.")
     with st.expander("Explore featured services", expanded=not bool(st.session_state.get("service_job"))):
-        render_featured(st)
+        render_featured(st, city)
 
     st.markdown('<div class="uc-steps"><span><b>01</b> Describe your need</span><span><b>02</b> Compare suitable options</span><span><b>03</b> Choose on Urban Company</span></div>', unsafe_allow_html=True)
     st.markdown('<div id="uc-find-service" aria-hidden="true"></div>', unsafe_allow_html=True)
+    if "service_input" not in st.session_state and st.session_state.get("language_raw"):
+        st.session_state["service_input"] = st.session_state["language_raw"]
     with st.form("service_request", border=True):
         st.markdown("### " + ("Tell us what you need in " + category if category else "What can we help you with?"))
         query = st.text_area(
@@ -1292,11 +1508,13 @@ def render():
                 if declines_request(raw) or MEDICAL_REQUEST.search(raw) or account_action(raw):
                     request = raw
                     st.session_state["service_job"] = raw
-                extra = matches(city, request)
-                if len(request) >= 3 and extra and not has(request, r"\b(?:car|motorbike|motorcycle|scooter|vehicle|something|living room|drawing room)\b") and not detect_topics(request) and not nail_request(request) and not MEDICAL_REQUEST.search(request) and not account_action(request) and not declines_request(request) and not unsupported_massage_area(request) and not category and not has(request.casefold(), r"\b(?:cleaning|clean|safai|massage|spa)\b"):
+                extra = matches(city, request) if city == "Delhi NCR" else []
+                if city == "All India":
+                    st.session_state["service_route"] = ([], "Choose a service city", "")
+                elif len(request) >= 3 and extra and not has(request, r"\b(?:car|motorbike|motorcycle|scooter|vehicle|something|living room|drawing room)\b") and not detect_topics(request) and not nail_request(request) and not MEDICAL_REQUEST.search(request) and not account_action(request) and not declines_request(request) and not unsupported_massage_area(request) and not category and not has(request.casefold(), r"\b(?:cleaning|clean|safai|massage|spa)\b"):
                     st.session_state["service_route"] = ([], "Local directory", "")
                 else:
-                    st.session_state["service_route"] = ai_topics(request, category)
+                    st.session_state["service_route"] = ai_topics(request, category, city)
                 st.session_state["uc_result_category"] = category
         else:
             st.session_state["service_route"] = ([], "", "")
@@ -1309,9 +1527,12 @@ def render():
             st.info("It sounds like you may be describing a health symptom rather than requesting a specific home service. This guide cannot diagnose pain or recommend a massage as treatment. Please consult a qualified healthcare professional for persistent or concerning symptoms. If you only want a general relaxation service unrelated to treating pain, describe that service in a new search.")
         elif account_action(job):
             st.info("This guide cannot make or manage bookings. Use the official Urban Company website or app to do that yourself.")
-            st.link_button("Open Urban Company", HOME)
+            st.link_button("Open Urban Company", city_website(city))
         elif declines_request(job):
             st.info("No paid service suggested for this request.")
+        elif city != "Delhi NCR":
+            _, route, question = st.session_state.get("service_route", ([], "", ""))
+            render_local_recommendations(st, city, job, category, route, question)
         else:
             topics, route, clarification = st.session_state.get("service_route", (detect_topics(job), "Catalogue matching", ""))
             from html import escape
@@ -1432,14 +1653,15 @@ def render():
                 else:
                     st.caption("Dec 2026 catalogue snapshot. Prices are in INR. Service duration is different from appointment availability. Use the official listing to check current totals and slots.")
 
-    render_previous_bookings(st)
+    render_previous_bookings(st, city)
 
-    with st.expander("Browse services across India"):
-        scope = st.radio("Browse by location", ["All India", "Selected location"], horizontal=True, key="directory_scope")
-        if scope == "All India":
+    with st.expander("Browse services across India", expanded=city == "All India"):
+        scope = st.radio("Browse by location", ["All India", "Selected location"], index=0 if city == "All India" else 1,
+                         horizontal=True, key="directory_scope")
+        if city == "All India" or scope == "All India":
             national(st)
         else:
-            browse(st, city, key="delhi")
+            browse(st, city, key="service_directory")
     with st.expander("Explore service categories", expanded=not bool(st.session_state.get("service_job"))):
         st.caption("Choose a category, then tell the AI what you actually need. You can also search across all services.")
         st.button(("✓ " if category == "Carpentry & painting" else "") + "Carpentry & painting", key="category_carpentry_painting", on_click=set_category, args=("Carpentry & painting",), use_container_width=True, type="primary" if category == "Carpentry & painting" else "secondary")
@@ -1461,45 +1683,59 @@ def render():
 
     st.markdown("### Your comparison shortlist")
     st.caption("Save up to three options with + Compare. Nothing is booked or added to a cart.")
-    indices = [i for i in saved_ids(st) if isinstance(i, int) and 0 <= i < len(OFFERS)]
-    if indices:
-        for index in indices:
-            st.button("Remove " + OFFERS[index].name, key=f"remove_saved_{index}", on_click=toggle_saved, args=(index,))
-        compare_offers(st, [OFFERS[i] for i in indices])
-    else:
-        st.info("No services saved yet. Add options from your results or the service catalogue.")
-    with st.expander("Browse the complete service catalogue"):
-        st.caption(f"{len(OFFERS)} curated guided options · {len(TOPICS)} job types. The separate city directory contains additional public listings, not all eligible for guided checkout. Prices and availability vary.")
-        keyword = st.text_input("Search service names or categories", key="catalogue_filter", placeholder="e.g. sofa, facial, AC")
-        group_sources = {
-            "All services": None,
-            "Salon & wellness": {"spa_w", "spa_m", "massage_standard", "salon_m", "salon_w", "salon_prime"},
-            "Home & furniture cleaning": {"bath", "kitchen", "home", "upholstery"},
-            "AC & appliance repair": {"ac", "washer", "fridge", "ro", "geyser", "microwave", "tv"},
-            "Plumbing & electrical": {"plumber", "electrician"},
-            "Carpentry & painting": {"carpenter", "painting"},
-            "Pest control": {"pest", "ants", "termite"},
-        }
-        group = st.selectbox("Category", list(group_sources), key="catalogue_group")
-        keys = group_sources[group]
-        available = [o for o in OFFERS if (keys is None or o.source in keys or (group == "AC & appliance repair" and o.topic.startswith("AC ")) or (group == "Salon & wellness" and o.topic == "Relaxation massage")) and (not keyword.strip() or keyword.strip().casefold() in (o.name + " " + o.topic + " " + o.scope).casefold())]
-        st.caption(f"{len(available)} catalogue options")
-        available_topics = list(dict.fromkeys(o.topic for o in available))
-        if available_topics:
-            topic = st.selectbox("Select a service requirement", available_topics, index=None, key="service_browse_v19")
-            if topic:
-                for offer in available:
-                    if offer.topic == topic:
-                        show_offer(st, offer, "catalogue")
+    if city == "Delhi NCR":
+        indices = [i for i in saved_ids(st) if isinstance(i, int) and 0 <= i < len(OFFERS)]
+        if indices:
+            for index in indices:
+                st.button("Remove " + OFFERS[index].name, key=f"remove_saved_{index}", on_click=toggle_saved, args=(index,))
+            compare_offers(st, [OFFERS[i] for i in indices])
         else:
-            st.info("No catalogue items matched. Try a different search or category.")
+            st.info("No services saved yet. Add options from your results or the service catalogue.")
+    else:
+        saved = saved_ids(st, city)
+        if saved:
+            for i, row in enumerate(saved):
+                st.button("Remove " + row[1], key=f"remove_local_saved_{i}", on_click=toggle_saved, args=(row, city))
+            for i, (col, row) in enumerate(zip(st.columns(len(saved)), saved)):
+                with col:
+                    show_local_offer(st, city, row, f"compare_{i}", compare=False)
+        else:
+            st.info("No services saved yet. Add options from your results or the service catalogue.")
+    with st.expander("Browse the complete service catalogue"):
+        if city != "Delhi NCR":
+            render_local_catalogue(st, city)
+        else:
+            st.caption(f"{len(OFFERS)} curated guided options · {len(TOPICS)} job types. The separate city directory contains additional public listings, not all eligible for guided checkout. Prices and availability vary.")
+            keyword = st.text_input("Search service names or categories", key="catalogue_filter", placeholder="e.g. sofa, facial, AC")
+            group_sources = {
+                "All services": None,
+                "Salon & wellness": {"spa_w", "spa_m", "massage_standard", "salon_m", "salon_w", "salon_prime"},
+                "Home & furniture cleaning": {"bath", "kitchen", "home", "upholstery"},
+                "AC & appliance repair": {"ac", "washer", "fridge", "ro", "geyser", "microwave", "tv"},
+                "Plumbing & electrical": {"plumber", "electrician"},
+                "Carpentry & painting": {"carpenter", "painting"},
+                "Pest control": {"pest", "ants", "termite"},
+            }
+            group = st.selectbox("Category", list(group_sources), key="catalogue_group")
+            keys = group_sources[group]
+            available = [o for o in OFFERS if (keys is None or o.source in keys or (group == "AC & appliance repair" and o.topic.startswith("AC ")) or (group == "Salon & wellness" and o.topic == "Relaxation massage")) and (not keyword.strip() or keyword.strip().casefold() in (o.name + " " + o.topic + " " + o.scope).casefold())]
+            st.caption(f"{len(available)} catalogue options")
+            available_topics = list(dict.fromkeys(o.topic for o in available))
+            if available_topics:
+                topic = st.selectbox("Select a service requirement", available_topics, index=None, key="service_browse_v19")
+                if topic:
+                    for offer in available:
+                        if offer.topic == topic:
+                            show_offer(st, offer, "catalogue")
+            else:
+                st.info("No catalogue items matched. Try a different search or category.")
     with st.expander("About this service guide"):
-        st.write("This independent NextLeap prototype uses a curated Urban Company Delhi NCR catalogue and Groq AI for intent routing. It never books services, changes accounts or invents prices. Charges and scope come from the saved catalogue; availability is not live.")
+        st.write("This independent NextLeap prototype uses public Urban Company listings for your selected city and Groq AI for intent routing when available. Coverage and detail vary by city. Charges and scope come from saved listings; availability is not live.")
         st.write("If the assistant cannot find an exact match, it may ask a clarifying question, show an official source, or offer clearly labelled optional alternatives. You can always decline.")
     st.markdown('<div class="uc-footer">Independent educational prototype inspired by Urban Company. Prices, inclusions and appointment availability are subject to confirmation. Demo checkout only. No actual payment, booking or customer account access is provided.</div>', unsafe_allow_html=True)
     left, right = st.columns(2)
     left.link_button("← Back to Discovery Studio", "https://urban-company-discovery-studio.streamlit.app/", use_container_width=True)
-    right.link_button("Official Urban Company website ↗", HOME, use_container_width=True)
+    right.link_button("Official Urban Company website ↗", city_website(city), use_container_width=True)
 
 
 if __name__ == "__main__":
