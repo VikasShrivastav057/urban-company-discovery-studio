@@ -356,7 +356,11 @@ def open_demo_checkout(index, city="Delhi NCR"):
 
 def close_demo_checkout():
     import streamlit as st
-    st.session_state.pop("uc_demo_checkout", None)
+    checkout = st.session_state.pop("uc_demo_checkout", None)
+    # The search widget is unmounted during preview. Restore the submitted
+    # text in the exit callback, before Streamlit creates the form again.
+    if checkout and st.session_state.get("language_raw"):
+        st.session_state["service_input"] = st.session_state["language_raw"]
     st.session_state.pop("uc_checkout_day", None)
     st.session_state.pop("uc_checkout_period", None)
 
@@ -1459,12 +1463,12 @@ def render():
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.15 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.16 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
         if render_demo_checkout(st, city):
             return
     render_home_hero(st)
-    st.caption("MVP v2.9.15 · Simulated checkout only · No real booking or payment")
+    st.caption("MVP v2.9.16 · Simulated checkout only · No real booking or payment")
     from html import escape
     category = st.session_state.get("uc_selected_category")
     if category not in CATEGORY_TOPICS:
