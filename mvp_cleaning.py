@@ -1459,18 +1459,19 @@ def render():
     if st.session_state.get("uc_demo_checkout"):
         # Render a single, in-page checkout rather than replacing widgets inside
         # a dialog while the featured carousel fragment is also refreshing.
-        st.caption("MVP v2.9.14 · Simulated checkout only · No real booking or payment")
+        st.caption("MVP v2.9.15 · Simulated checkout only · No real booking or payment")
         st.markdown("## Booking preview")
         if render_demo_checkout(st, city):
             return
     render_home_hero(st)
-    st.caption("MVP v2.9.14 · Simulated checkout only · No real booking or payment")
+    st.caption("MVP v2.9.15 · Simulated checkout only · No real booking or payment")
     from html import escape
     category = st.session_state.get("uc_selected_category")
     if category not in CATEGORY_TOPICS:
         category = None
     placeholder = next((hint for label, _, hint in CATEGORY_CARDS if label == category), "e.g. I need a back massage, my AC is not cooling, or clean two bathrooms.")
-    with st.expander("Explore featured services", expanded=not bool(st.session_state.get("service_job"))):
+    # Keep the form in place when the search state changes on later reruns.
+    with st.expander("Explore featured services", expanded=True):
         render_featured(st, city)
 
     st.markdown('<div class="uc-steps"><span><b>01</b> Describe your need</span><span><b>02</b> Compare suitable options</span><span><b>03</b> Choose on Urban Company</span></div>', unsafe_allow_html=True)
@@ -1485,8 +1486,6 @@ def render():
             help="Your requirement is sent to Groq when AI routing is available. Do not enter names, addresses, phone numbers or other personal details.",
         )
         submitted = st.form_submit_button("Get AI recommendations →", type="primary", use_container_width=True)
-
-    render_service_chat(st, city)
 
     featured_requested = st.session_state.pop("uc_featured_pending", False)
     if submitted or featured_requested:
@@ -1653,6 +1652,8 @@ def render():
                 else:
                     st.caption("Dec 2026 catalogue snapshot. Prices are in INR. Service duration is different from appointment availability. Use the official listing to check current totals and slots.")
 
+    # Show results, clarification prompts and validation next to the submit button.
+    render_service_chat(st, city)
     render_previous_bookings(st, city)
 
     with st.expander("Browse services across India", expanded=city == "All India"):
